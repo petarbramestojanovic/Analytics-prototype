@@ -60,7 +60,7 @@ export function TopBar({ onOpenMobileMenu, onOpenSearch }: { onOpenMobileMenu: (
           <RefreshDataButton />
           {/* Below `sm` language and theme live in the account menu, so the
               bar keeps room for the page's name. */}
-          <div className="hidden sm:flex">
+          <div className="hidden sm:flex [&>*]:h-10 [&_button]:self-stretch [&_button]:px-3.5 [&_button]:py-0">
             <LanguageSwitch />
           </div>
           <div className="hidden sm:flex">

@@ -82,7 +82,7 @@ const PAGE_TRACK = 'dark:bg-[#444545]';
 const ACTIVE = 'text-brame-dark dark:text-white';
 const INACTIVE = 'text-gray-500 hover:text-brame-dark dark:text-gray-400 dark:hover:text-gray-100';
 
-const HEIGHT = { sm: 'h-9', md: 'h-10', lg: 'h-11' } as const;
+const HEIGHT = { sm: 'h-9', md: 'h-11', lg: 'h-12' } as const;
 const GRID_COLUMNS = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' } as const;
 
 /**
@@ -121,7 +121,7 @@ export function Tabs<T extends string>({
     : cn(fill ? 'flex' : 'inline-flex', 'items-center gap-1', HEIGHT[size]);
   const item = columns
     ? 'flex items-center justify-center gap-1.5 px-2 py-1.5'
-    : cn('flex h-full items-center gap-1.5 px-3', fill && 'flex-1 justify-center');
+    : cn('flex h-full items-center gap-2 px-4', fill && 'flex-1 justify-center');
 
   return (
     <SegmentedControl
@@ -131,7 +131,7 @@ export function Tabs<T extends string>({
       groupLabel={groupLabel}
       className={cn(TRACK, onPage && PAGE_TRACK, layout, className)}
       indicatorClassName={INDICATOR}
-      itemClassName={cn(item, 'text-xs font-medium transition-colors')}
+      itemClassName={cn(item, size === 'sm' ? 'text-xs' : 'text-sm', 'font-medium transition-colors')}
       activeItemClassName={ACTIVE}
       inactiveItemClassName={INACTIVE}
     />

@@ -32,10 +32,10 @@ export function ProfileSettingsModal({ open, onOpenChange }: { open: boolean; on
   const requestClose = () => (tab === 'profile' && profileDirty ? setDiscardOpen(true) : onOpenChange(false));
 
   const tabs: { value: Tab; label: string; icon: ReactNode }[] = [
-    { value: 'profile', label: t('profile.tabs.profile'), icon: <User size={13} /> },
-    { value: 'preferences', label: t('profile.tabs.preferences'), icon: <SlidersHorizontal size={13} /> },
-    { value: 'notifications', label: t('profile.tabs.notifications'), icon: <Bell size={13} /> },
-    { value: 'security', label: t('profile.tabs.security'), icon: <ShieldCheck size={13} /> },
+    { value: 'profile', label: t('profile.tabs.profile'), icon: <User size={15} /> },
+    { value: 'preferences', label: t('profile.tabs.preferences'), icon: <SlidersHorizontal size={15} /> },
+    { value: 'notifications', label: t('profile.tabs.notifications'), icon: <Bell size={15} /> },
+    { value: 'security', label: t('profile.tabs.security'), icon: <ShieldCheck size={15} /> },
   ];
 
   return (

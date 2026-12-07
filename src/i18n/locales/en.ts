@@ -458,7 +458,7 @@ export const en = {
   'detail.alerts.open': 'Open alert',
   'daily.col.conversions': 'Conversions',
   'daily.help.conversions': 'Completed target actions attributed to the campaign that day.',
-  'detail.flight.running': 'Day {{day}} of {{total}} · {{pct}}',
+  'detail.flight.running': 'Day {{day}} of {{total}}',
   'detail.flight.ended': 'Ended · {{total}} {{total|day|days}}',
   'detail.setup': 'Setup',
   'detail.archivedBadge': 'Archived in Salesforce, analytics retained',

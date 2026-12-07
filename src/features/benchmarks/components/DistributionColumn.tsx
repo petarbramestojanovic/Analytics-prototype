@@ -39,7 +39,7 @@ export function DistributionColumn({
                   {t(`benchmarks.col.${p}`)}
                 </span>
                 <ProgressBar
-                  size="lg"
+                  size="md"
                   value={stats.p90 > 0 ? stats[p] / stats.p90 : 0}
                   barClassName="bg-brame-teal dark:bg-brame-lime"
                   className="flex-1"

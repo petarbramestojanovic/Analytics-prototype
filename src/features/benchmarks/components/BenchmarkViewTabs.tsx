@@ -32,8 +32,8 @@ export function BenchmarkViewTabs({ view }: { view: BenchmarkView }) {
         return {
           value,
           label: (
-            <span className="inline-flex items-center gap-1.5">
-              <Icon size={13} />
+            <span className="inline-flex items-center gap-2">
+              <Icon size={15} />
               {t(`benchmarks.view.${value}`)}
             </span>
           ),

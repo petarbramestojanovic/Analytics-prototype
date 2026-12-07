@@ -111,7 +111,7 @@ export function InboxPage() {
         }
       />
 
-      <Card padded={false} className="overflow-hidden lg:h-[calc(100dvh-12rem)] lg:min-h-[26rem]">
+      <Card padded={false} className="overflow-hidden lg:h-[calc(100dvh-14rem)] lg:min-h-[26rem]">
         <div className="grid h-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(24rem,28rem)_minmax(0,1fr)]">
           <div className={`flex min-h-0 flex-col border-gray-200 dark:border-white/10 lg:border-r ${selected ? 'hidden lg:flex' : 'flex'}`}>
             <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 p-3 dark:border-white/10">

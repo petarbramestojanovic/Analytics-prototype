@@ -457,7 +457,7 @@ export const de: Record<TranslationKey, string> = {
   'detail.alerts.open': 'Alert öffnen',
   'daily.col.conversions': 'Conversions',
   'daily.help.conversions': 'An diesem Tag der Kampagne zugerechnete abgeschlossene Zielaktionen.',
-  'detail.flight.running': 'Tag {{day}} von {{total}} · {{pct}}',
+  'detail.flight.running': 'Tag {{day}} von {{total}}',
   'detail.flight.ended': 'Beendet · {{total}} {{total|Tag|Tage}}',
   'detail.setup': 'Setup',
   'detail.archivedBadge': 'In Salesforce archiviert, Analytics bleibt erhalten',

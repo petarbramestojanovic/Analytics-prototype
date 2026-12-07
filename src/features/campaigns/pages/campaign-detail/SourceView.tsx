@@ -1,11 +1,11 @@
-import { useMemo, useState, type ComponentProps } from 'react';
-import { Layers, Monitor, Settings2, Smartphone, Unplug } from 'lucide-react';
+import { useMemo, type ComponentProps } from 'react';
+import { Settings2, Unplug } from 'lucide-react';
 import { FEATURES } from '@/config/features';
 import { paths } from '@/config/paths';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { fmtCompact, fmtMetric } from '@/lib/format';
-import { ButtonLink, Card, Tabs, Tooltip } from '@/components/ui';
+import { ButtonLink, Card } from '@/components/ui';
 import { EmptyState } from '@/components/feedback';
 import { useSession } from '@/features/session';
 import { BenchmarkValue, ContextComparison, useIndustryBenchmark } from '@/features/benchmarks';
@@ -13,7 +13,7 @@ import type { Campaign, MetricKey, SourceKey } from '@/types';
 import { KpiWidget } from '../../components/KpiWidget';
 import { MetricIcon } from '../../components/MetricIcon';
 import { TrendChart } from '../../components/TrendChart';
-import { deviceSplit, scaleSeriesForDevice, type DeviceTab } from '../../lib/devices';
+import { scaleSeriesForDevice, type DeviceTab } from '../../lib/devices';
 import { METRIC_KEYS, seriesEngagements, sourceMeta } from '../../lib/sources';
 import { buildCampaignTrend, TREND_METRICS } from '../../lib/trend';
 import { CreativesCard, CtaCard, DevicesCard, PageFlowCard } from './SourceSections';
@@ -26,16 +26,17 @@ const SHOW_IN_UNIT_CARDS = false;
 /** What the trend chart offers on a device tab, where engagement isn't measured. */
 const TREND_METRICS_NO_ENGAGEMENT = TREND_METRICS.filter((m) => m !== 'engagementRate');
 
-const DEVICE_TAB_ICONS = { total: Layers, mobile: Smartphone, desktop: Monitor } as const;
 
 /** One source's own view — renders only what that platform measures. */
 export function SourceView({
   campaign,
   source,
+  deviceTab,
   onOpenCreative,
 }: {
   campaign: Campaign;
   source: SourceKey;
+  deviceTab: DeviceTab;
   onOpenCreative: (creativeId: string) => void;
 }) {
   const { t } = useI18n();
@@ -43,8 +44,6 @@ export function SourceView({
   const meta = sourceMeta(campaign, source);
   const series = campaign.sources[source];
 
-  const [deviceTab, setDeviceTab] = useState<DeviceTab>('total');
-  const split = useMemo(() => deviceSplit(campaign), [campaign]);
   const scopedSeries = useMemo(
     () => (series ? scaleSeriesForDevice(series, campaign, deviceTab) : null),
     [series, campaign, deviceTab],
@@ -200,29 +199,6 @@ export function SourceView({
               </p>
             )}
           </div>
-          {split && (
-            <div className="flex items-center gap-1.5" title={t('detail.deviceTabHint')}>
-              <Tabs
-                onPage
-                value={deviceTab}
-                onChange={setDeviceTab}
-                groupLabel={t('detail.deviceTabHint')}
-                options={(['total', 'mobile', 'desktop'] as const).map((value) => {
-                  const Icon = DEVICE_TAB_ICONS[value];
-                  return {
-                    value,
-                    label: (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Icon size={13} />
-                        {t(`detail.deviceTab.${value}`)}
-                      </span>
-                    ),
-                  };
-                })}
-              />
-              <Tooltip text={t('detail.deviceTabHint')} />
-            </div>
-          )}
         </div>
         <div
           className={cn(

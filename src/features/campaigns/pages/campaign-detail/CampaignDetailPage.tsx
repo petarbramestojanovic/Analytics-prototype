@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Images, LayoutDashboard } from 'lucide-react';
+import { CalendarDays, Images, LayoutDashboard, Layers, Monitor, Smartphone } from 'lucide-react';
 import { paths } from '@/config/paths';
 import { useI18n } from '@/i18n';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { Tabs } from '@/components/ui';
+import { Tabs, Tooltip } from '@/components/ui';
 import { PageSkeleton } from '@/components/feedback';
 import { NotFoundState, Page } from '@/components/page';
 import { useSession } from '@/features/session';
 import { useCampaign } from '@/api/hooks/useCampaigns';
 import type { SourceTab } from '../../components/SourceSwitcher';
 import { canSeeCampaign } from '../../lib/scope';
+import { deviceSplit, type DeviceTab } from '../../lib/devices';
 import { CampaignHeader } from './CampaignHeader';
 import { CampaignAlertsBox } from '../../components/CampaignAlertsBox';
 import { DeliveryPacingCard } from '../../components/DeliveryPacingCard';
@@ -23,6 +24,7 @@ import { SourceView } from './SourceView';
 
 const VIEWS = ['overview', 'daily', 'creatives'] as const;
 type View = (typeof VIEWS)[number];
+const DEVICE_TAB_ICONS = { total: Layers, mobile: Smartphone, desktop: Monitor } as const;
 const VIEW_ICONS = { overview: LayoutDashboard, daily: CalendarDays, creatives: Images } as const;
 
 /** One campaign's analytics — one tab per measurement source, plus Compare.
@@ -33,6 +35,7 @@ export function CampaignDetailPage() {
   const { data: fetched, isLoading } = useCampaign(id);
   const { t } = useI18n();
   const [tab, setTab] = useState<SourceTab | null>(null);
+  const [deviceTab, setDeviceTab] = useState<DeviceTab>('total');
   // The open view and, within Creatives, the open creative both live in the
   // URL, so a link or a click elsewhere on the page can land on them directly.
   const [params, setParams] = useSearchParams();
@@ -90,6 +93,7 @@ export function CampaignDetailPage() {
   // Only admins see which source is primary or switch between them; everyone
   // else (sales, clients, agencies) gets the primary source's numbers and the
   // same view tabs — Overview, Daily, Creatives — without the source panel.
+  const split = deviceSplit(campaign);
   const activeTab = session.isAdmin ? (tab ?? campaign.primarySource) : campaign.primarySource;
 
   return (
@@ -108,10 +112,11 @@ export function CampaignDetailPage() {
           activeTab={activeTab}
           onTabChange={setTab}
           showSources={session.isAdmin}
-        >
-          {/* Views only make sense where the source has data; without it
+        />
+        {/* Views only make sense where the source has data; without it
             SourceView shows the "no connector" state on its own. */}
-          {activeTab !== 'compare' && campaign.sources[activeTab] && (
+        {activeTab !== 'compare' && campaign.sources[activeTab] && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <Tabs
               value={view}
               onChange={setView}
@@ -121,16 +126,38 @@ export function CampaignDetailPage() {
                 return {
                   value,
                   label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Icon size={13} />
+                    <span className="inline-flex items-center gap-2">
+                      <Icon size={15} />
                       {t(`detail.view.${value}`)}
                     </span>
                   ),
                 };
               })}
             />
-          )}
-        </MeasurementSourcePanel>
+            {split && view === 'overview' && (
+              <div className="flex items-center gap-1.5" title={t('detail.deviceTabHint')}>
+                <Tabs
+                  value={deviceTab}
+                  onChange={setDeviceTab}
+                  groupLabel={t('detail.deviceTabHint')}
+                  options={(['total', 'mobile', 'desktop'] as const).map((value) => {
+                    const Icon = DEVICE_TAB_ICONS[value];
+                    return {
+                      value,
+                      label: (
+                        <span className="inline-flex items-center gap-2">
+                          <Icon size={15} />
+                          {t(`detail.deviceTab.${value}`)}
+                        </span>
+                      ),
+                    };
+                  })}
+                />
+                <Tooltip text={t('detail.deviceTabHint')} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {activeTab === 'compare' ? (
         <CompareView campaign={campaign} />
@@ -147,6 +174,7 @@ export function CampaignDetailPage() {
         <SourceView
           campaign={campaign}
           source={activeTab}
+          deviceTab={deviceTab}
           onOpenCreative={openCreative}
         />
       )}
