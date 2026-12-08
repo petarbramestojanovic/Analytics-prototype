@@ -121,7 +121,7 @@ export function Tabs<T extends string>({
     : cn(fill ? 'flex' : 'inline-flex', 'items-center gap-1', HEIGHT[size]);
   const item = columns
     ? 'flex items-center justify-center gap-1.5 px-2 py-1.5'
-    : cn('flex h-full items-center gap-2 px-4', fill && 'flex-1 justify-center');
+    : cn('flex h-full items-center gap-2 whitespace-nowrap', fill ? 'min-w-0 flex-1 justify-center px-2' : 'px-4');
 
   return (
     <SegmentedControl
