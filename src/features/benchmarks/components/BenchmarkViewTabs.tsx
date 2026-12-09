@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { GitCompareArrows, Layers, Trophy } from 'lucide-react';
 import { useI18n } from '@/i18n';
@@ -8,12 +9,18 @@ const ICONS = { rankings: Trophy, compare: GitCompareArrows, mechanics: Layers }
 
 /** Rankings / Compare / Mechanics — the three ways into the benchmarks, kept in
  *  the URL so a link opens the same view. */
-export function BenchmarkViewTabs({ view }: { view: BenchmarkView }) {
+export function BenchmarkViewTabs({
+  view,
+  actions,
+}: {
+  view: BenchmarkView;
+  /** Page-level controls, right of the tabs. */
+  actions?: ReactNode;
+}) {
   const { t } = useI18n();
   const [, setParams] = useSearchParams();
-  return (
+  const tabs = (
     <Tabs
-      className="mb-5"
       onPage
       value={view}
       onChange={(next) =>
@@ -40,5 +47,12 @@ export function BenchmarkViewTabs({ view }: { view: BenchmarkView }) {
         };
       })}
     />
+  );
+  if (!actions) return <div className="mb-5">{tabs}</div>;
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      {tabs}
+      {actions}
+    </div>
   );
 }

@@ -77,7 +77,7 @@ export function ViewsMenu<V extends { id: string; name: string }>({
               maxLength={40}
               className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-base text-brame-dark outline-none focus:border-brame-teal sm:text-sm dark:border-white/15 dark:bg-white/5 dark:text-gray-100"
             />
-            <Button type="submit" variant="primary" disabled={!name.trim()}>
+            <Button type="submit" variant="primary" disabled={!name.trim()} className="h-9 !py-0">
               {t('common.save')}
             </Button>
           </form>

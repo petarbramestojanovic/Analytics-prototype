@@ -53,9 +53,46 @@ export const DEFAULT_SUBJECT: SubjectState = {
   account: 'all',
 };
 
+export const CROSS_METRICS = ['ctr', 'engagementRate', 'clicks', 'viewability'] as const;
+export type CrossMetric = (typeof CROSS_METRICS)[number];
+
+/** The cross-market section's own settings. `industry: null` and no `markets`
+ *  mean "start where there is a comparison to read" — the section picks. */
+export interface CrossMarketConfig {
+  industry: string | null;
+  metric: CrossMetric;
+  markets: string[];
+  /** The country the others are read against; null = the first one picked. */
+  base: string | null;
+}
+
+export const defaultCrossMarket = (): CrossMarketConfig => ({
+  industry: null,
+  metric: 'ctr',
+  markets: [],
+  base: null,
+});
+
+function cleanCrossMarket(raw: unknown): CrossMarketConfig {
+  const fallback = defaultCrossMarket();
+  if (!raw || typeof raw !== 'object') return fallback;
+  const r = raw as Record<string, unknown>;
+  return {
+    industry: typeof r.industry === 'string' && r.industry ? r.industry : null,
+    metric: CROSS_METRICS.includes(r.metric as CrossMetric) ? (r.metric as CrossMetric) : 'ctr',
+    markets: Array.isArray(r.markets)
+      ? [...new Set(r.markets.filter((m): m is string => typeof m === 'string' && !!m))]
+      : [],
+    base: typeof r.base === 'string' && r.base ? r.base : null,
+  };
+}
+
 interface CompareView {
   id: string;
   name: string;
+  /** The cross-market settings. Views saved before it existed have none:
+   *  loading one then leaves that section as it is. */
+  crossMarket?: CrossMarketConfig;
   /** What was being compared when the view was saved. Views saved before this
    *  existed have none: loading one then leaves the pick as it is. */
   subject?: SubjectState;
@@ -66,6 +103,7 @@ interface CompareView {
 export interface CompareState {
   columns: MatrixColumn[];
   charts: CompareChart[];
+  crossMarket: CrossMarketConfig;
   views: CompareView[];
 }
 
@@ -138,6 +176,7 @@ export const defaultCharts = (): CompareChart[] => [
 export const defaultState = (): CompareState => ({
   columns: defaultColumns(),
   charts: defaultCharts(),
+  crossMarket: defaultCrossMarket(),
   views: [],
 });
 
@@ -221,13 +260,23 @@ export function sanitizeState(raw: unknown): CompareState {
           typeof view.name === 'string' &&
           columns &&
           charts
-          ? [{ id: view.id, name: view.name, subject: cleanSubject(view.subject), columns, charts }]
+          ? [
+              {
+                id: view.id,
+                name: view.name,
+                subject: cleanSubject(view.subject),
+                crossMarket: view.crossMarket ? cleanCrossMarket(view.crossMarket) : undefined,
+                columns,
+                charts,
+              },
+            ]
           : [];
       })
     : [];
   return {
     columns: cleanColumns(r.columns) ?? fallback.columns,
     charts: cleanCharts(r.charts) ?? fallback.charts,
+    crossMarket: cleanCrossMarket(r.crossMarket),
     views,
   };
 }

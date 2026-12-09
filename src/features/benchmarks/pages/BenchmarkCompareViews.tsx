@@ -22,7 +22,14 @@ import { MechanicsView } from '../components/MechanicsView';
 import type { BenchmarkCampaign } from '@/types';
 import type { DateRange } from '@/lib/dateRange';
 import type { BenchmarkView } from '../lib/benchmarkView';
-import { SLICE_DIMS, sliceKey, type BenchmarkScope, sliceLabel, type SliceDim, type SlicePart } from '../lib/benchmarks';
+import {
+  SLICE_DIMS,
+  sliceKey,
+  type BenchmarkScope,
+  sliceLabel,
+  type SliceDim,
+  type SlicePart,
+} from '../lib/benchmarks';
 import { bucketName } from '../lib/compareLabels';
 import {
   campaignSubjects,
@@ -37,6 +44,7 @@ import {
   defaultCharts,
   defaultColumns,
   DEFAULT_SUBJECT,
+  defaultCrossMarket,
   defaultState,
   sanitizeState,
   type CompareState,
@@ -55,7 +63,6 @@ export function BenchmarkPoolView({ view }: { view: PoolView }) {
   return view === 'compare' ? (
     <Page>
       <PageHeader title={t('benchmarks.title')} subtitle={t('benchmarks.subtitle.compare')} />
-      <BenchmarkViewTabs view={view} />
       <CompareBody />
     </Page>
   ) : (
@@ -74,7 +81,16 @@ function MechanicsPage() {
       <PageHeader
         title={t('benchmarks.title')}
         subtitle={t('benchmarks.subtitle.mechanics')}
-        actions={<PeriodPicker allowAll align="end" showYoy={false} filters={filters} range={range} onChange={setFilter} />}
+        actions={
+          <PeriodPicker
+            allowAll
+            align="end"
+            showYoy={false}
+            filters={filters}
+            range={range}
+            onChange={setFilter}
+          />
+        }
       />
       <BenchmarkViewTabs view="mechanics" />
       <MechanicsBody scope={scope} range={range} />
@@ -132,15 +148,22 @@ function CompareBody() {
     [pool],
   );
 
-  if (isLoading) return <PageSkeleton variant="list" />;
-  if (isError || !pool) return <ErrorState onRetry={() => refetch()} />;
-  if (pool.length === 0) {
+  if (isLoading || isError || !pool || pool.length === 0) {
     return (
-      <EmptyState
-        icon={<BarChart3 size={32} />}
-        title={t('benchmarks.empty.title')}
-        body={t('benchmarks.empty.body')}
-      />
+      <>
+        <BenchmarkViewTabs view="compare" />
+        {isLoading ? (
+          <PageSkeleton variant="list" />
+        ) : isError || !pool ? (
+          <ErrorState onRetry={() => refetch()} />
+        ) : (
+          <EmptyState
+            icon={<BarChart3 size={32} />}
+            title={t('benchmarks.empty.title')}
+            body={t('benchmarks.empty.body')}
+          />
+        )}
+      </>
     );
   }
 
@@ -230,18 +253,19 @@ function CompareBody() {
   );
 
   return (
-    <div className="space-y-6">
-      <CompareMatrix
-        pool={pool}
-        subject={subject}
-        columns={state.columns}
-        onChange={(columns) => setState((s) => ({ ...s, columns }))}
-        toolbar={subjectPicker}
+    <>
+      <BenchmarkViewTabs
+        view="compare"
         actions={
           <ViewsMenu
             views={state.views}
             onLoad={(v) => {
-              setState((s) => ({ ...s, columns: v.columns, charts: v.charts }));
+              setState((s) => ({
+                ...s,
+                columns: v.columns,
+                charts: v.charts,
+                crossMarket: v.crossMarket ?? s.crossMarket,
+              }));
               // The view is about something — bring that back too.
               if (v.subject) setFilter(v.subject);
             }}
@@ -256,6 +280,7 @@ function CompareBody() {
                     subject: currentSubject,
                     columns: s.columns,
                     charts: s.charts,
+                    crossMarket: s.crossMarket,
                   },
                 ],
               }))
@@ -264,20 +289,38 @@ function CompareBody() {
               setState((s) => ({ ...s, views: s.views.filter((v) => v.id !== id) }))
             }
             onReset={() => {
-              setState((s) => ({ ...s, columns: defaultColumns(), charts: defaultCharts() }));
+              setState((s) => ({
+                ...s,
+                columns: defaultColumns(),
+                charts: defaultCharts(),
+                crossMarket: defaultCrossMarket(),
+              }));
               setFilter(DEFAULT_SUBJECT);
             }}
           />
         }
       />
-      <CompareCharts
-        pool={pool}
-        charts={state.charts}
-        expandable
-        onChange={(charts) => setState((s) => ({ ...s, charts }))}
-      />
-      <CrossMarket pool={pool} />
-    </div>
+      <div className="space-y-6">
+        <CompareMatrix
+          pool={pool}
+          subject={subject}
+          columns={state.columns}
+          onChange={(columns) => setState((s) => ({ ...s, columns }))}
+          toolbar={subjectPicker}
+        />
+        <CompareCharts
+          pool={pool}
+          charts={state.charts}
+          expandable
+          onChange={(charts) => setState((s) => ({ ...s, charts }))}
+        />
+        <CrossMarket
+          pool={pool}
+          config={state.crossMarket}
+          onChange={(crossMarket) => setState((s) => ({ ...s, crossMarket }))}
+        />
+      </div>
+    </>
   );
 }
 

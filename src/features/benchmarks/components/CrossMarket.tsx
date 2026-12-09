@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useI18n } from '@/i18n';
 import { TODAY } from '@/lib/clock';
 import { cn } from '@/lib/cn';
@@ -14,8 +14,9 @@ import {
   type MarketSplitRow,
   type Stats,
 } from '../lib/benchmarks';
+import type { CrossMarketConfig, CrossMetric } from '../lib/compareViews';
 
-type MetricKey = 'ctr' | 'engagementRate' | 'clicks' | 'viewability';
+type MetricKey = CrossMetric;
 
 interface MetricDef {
   key: MetricKey;
@@ -107,18 +108,32 @@ function BaseBadge() {
  * whichever you make the base): every other column shows, in brackets, how it
  * differs from it. Independent of what is picked at the top of the page.
  */
-export function CrossMarket({ pool }: { pool: BenchmarkCampaign[] }) {
+export function CrossMarket({
+  pool,
+  config,
+  onChange,
+}: {
+  pool: BenchmarkCampaign[];
+  config: CrossMarketConfig;
+  onChange: (config: CrossMarketConfig) => void;
+}) {
   const { t, dateLocale } = useI18n();
-  // Start where there is a comparison to read straight away.
-  const [start] = useState(() => startingPoint(pool));
-  const [industry, setIndustry] = useState(start.industry);
-  const [metricKey, setMetricKey] = useState<MetricKey>('ctr');
-  // Never empty — the busiest countries of the starting industry to begin with.
-  const [picked, setPicked] = useState<string[]>(start.markets);
-
   const industries = useMemo(() => [...new Set(pool.map((c) => c.industry))].sort(), [pool]);
   const markets = useMemo(() => [...new Set(pool.map((c) => c.market))].sort(), [pool]);
+  // Start where there is a comparison to read straight away — until the config
+  // says otherwise.
+  const start = useMemo(() => startingPoint(pool), [pool]);
+  const industry =
+    config.industry && industries.includes(config.industry) ? config.industry : start.industry;
+  const metricKey = config.metric;
+  // Never empty — the busiest countries of the starting industry to begin with.
+  const known = config.markets.filter((m) => markets.includes(m));
+  const picked = known.length ? known : start.markets;
   const split = useMemo(() => marketSplit(pool, TODAY, [industry]), [pool, industry]);
+  const update = (patch: Partial<CrossMarketConfig>) =>
+    onChange({ ...config, industry, markets: picked, ...patch });
+  const setIndustry = (i: string) => update({ industry: i });
+  const setBase = (m: string | null) => update({ base: m });
 
   const countryName = useMemo(() => {
     try {
@@ -132,13 +147,19 @@ export function CrossMarket({ pool }: { pool: BenchmarkCampaign[] }) {
   // A click adds a country (after the ones already picked) or drops it — but
   // never the last one.
   const toggleMarket = (m: string) =>
-    setPicked((p) => (p.includes(m) ? (p.length > 1 ? p.filter((x) => x !== m) : p) : [...p, m]));
+    update({
+      markets: picked.includes(m)
+        ? picked.length > 1
+          ? picked.filter((x) => x !== m)
+          : picked
+        : [...picked, m],
+    });
 
   const metric = METRICS.find((m) => m.key === metricKey) ?? METRICS[0];
 
   // The base is the first country picked until another is made the base; it
   // always leads the columns.
-  const [wantedBase, setBase] = useState<string | null>(null);
+  const wantedBase = config.base;
   const base = wantedBase && picked.includes(wantedBase) ? wantedBase : picked[0];
   const rows = [base, ...picked.filter((m) => m !== base)].map((m) => ({
     market: m,
@@ -227,7 +248,7 @@ export function CrossMarket({ pool }: { pool: BenchmarkCampaign[] }) {
             <FilterSelect
               className="w-full sm:w-40"
               value={metricKey}
-              onChange={(k) => setMetricKey(k as MetricKey)}
+              onChange={(k) => update({ metric: k as MetricKey })}
               options={METRICS.map((m) => ({ value: m.key, label: t(metricLabelKey(m.key)) }))}
             />
           )}
