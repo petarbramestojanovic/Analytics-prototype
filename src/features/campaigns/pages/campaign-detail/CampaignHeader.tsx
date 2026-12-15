@@ -2,22 +2,20 @@ import { ArrowLeft, Settings2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { FEATURES } from '@/config/features';
 import { paths } from '@/config/paths';
-import { useI18n } from '@/i18n';
+import { useFormatters, useI18n } from '@/i18n';
 import { ButtonLink, Pill } from '@/components/ui';
 import { useSession } from '@/features/session';
 import type { Campaign } from '@/types';
 import { CampaignStatusPill } from '../../components/CampaignStatusPill';
-import { FlightTimeline } from '../../components/FlightTimeline';
-import { isLiveCampaign } from '../../lib/sources';
 
 /**
- * Title row: the name, its status and — while the campaign runs — the flight
- * timeline stretched across the rest of the row up to the Setup button. Under
- * it, who and what the campaign is. For a campaign that isn't live the dates
- * live in the delivery card below instead.
+ * Title row: the name, its status and the flight dates (both small, beside the name).
+ * Under it, who and what the campaign is. The runtime bar lives in the delivery
+ * card below, next to the delivery bar it is compared with.
  */
 export function CampaignHeader({ campaign }: { campaign: Campaign }) {
   const { t } = useI18n();
+  const { fmtDateRange } = useFormatters();
   const { isAdmin, isInternal } = useSession();
 
   const facts = [
@@ -42,20 +40,16 @@ export function CampaignHeader({ campaign }: { campaign: Campaign }) {
       </Link>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <h1 className="text-2xl font-medium text-brame-dark dark:text-white">{campaign.name}</h1>
-          <CampaignStatusPill status={campaign.status} />
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-semibold text-brame-dark dark:text-white">{campaign.name}</h1>
+          <CampaignStatusPill status={campaign.status} className="px-2.5 py-0.5 text-sm" />
+          <span className="tnum text-sm font-medium text-gray-500 dark:text-gray-400">
+            {fmtDateRange(campaign.flightStart, campaign.flightEnd)}
+          </span>
           {campaign.status === 'archived' && <Pill tone="amber">{t('detail.archivedBadge')}</Pill>}
         </div>
 
-        {isLiveCampaign(campaign) ? (
-          <FlightTimeline
-            campaign={campaign}
-            className="order-last basis-full md:order-none md:basis-auto"
-          />
-        ) : (
-          <div className="flex-1" />
-        )}
+        <div className="flex-1" />
 
         {
           // Setup stays Klea-operational — not a client permission,

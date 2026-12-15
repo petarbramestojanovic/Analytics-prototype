@@ -25,10 +25,7 @@ export function useReportRendering(draft: ReportDraft) {
       ? fmtDateLong(content.periodEnd)
       : fmtDateRange(content.periodStart, content.periodEnd, true);
   const subject = `${t('reports.preview.subjectPrefix')} ${name}: ${period}`;
-  const attachment =
-    draft.format === 'email'
-      ? null
-      : `${slugify(name) || 'report'}-${content.periodEnd}.${EXTENSION[draft.format]}`;
+  const attachment = `${slugify(name) || 'report'}-${content.periodEnd}.${EXTENSION[draft.format]}`;
   const csv = useMemo(
     () =>
       draft.format === 'csv'

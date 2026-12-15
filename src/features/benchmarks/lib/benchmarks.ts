@@ -1,5 +1,6 @@
 import { parseSelection } from '@/lib/selection';
 import type { BenchmarkCampaign, BenchmarkCreative } from '@/types';
+import { uniqueSorted } from '@/lib/collections';
 
 /**
  * The benchmark rules, ported from the KPI platform's read path
@@ -495,7 +496,7 @@ export function marketSplit(
   industries: string[] = []
 ): { rows: MarketSplitRow[]; all: MetricStats; allClicks: Stats | null } {
   const rows = withinWindow(pool, now).filter((c) => !industries.length || industries.includes(c.industry));
-  const markets = [...new Set(rows.map((c) => c.market))].sort();
+  const markets = uniqueSorted(rows.map((c) => c.market));
   return {
     rows: markets.map((market) => {
       const inMarket = rows.filter((c) => c.market === market);

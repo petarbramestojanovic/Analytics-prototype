@@ -10,14 +10,17 @@ import { ReportTable } from './ReportTable';
 const PAGE_WIDTH = 620;
 const PAGE_HEIGHT = Math.round(PAGE_WIDTH * 1.414);
 /** What the page spends on the brand band, footer and padding, in px. */
-const PAGE_CHROME = 44 + 42 + 24;
+const PAGE_CHROME = 48 + 41 + 24;
 const PAGE_ROOM = PAGE_HEIGHT - PAGE_CHROME;
 
-const ROW = 27;
-const TABLE_HEAD = 34;
-const SECTION_TITLE = 44;
+// Measured from the rendered page: a table row, a header row ("Engagement rate"
+// takes two lines) and a section's title plus hint.
+const ROW = 33;
+const TABLE_HEAD = 53;
+const SECTION_TITLE = 52;
+const TILE = 89;
 const GAP = 24;
-const MAX_CAMPAIGN_ROWS = 8;
+const MAX_CAMPAIGN_ROWS = 6;
 const MAX_DAILY_ROWS = 10;
 
 interface Block {
@@ -69,12 +72,12 @@ export function ReportPdfPreview({
   const campaigns = sheets.find((s) => s.id === 'campaigns');
   const daily = sheets.find((s) => s.id === 'daily');
   const tileRows = Math.ceil(content.metrics.length / 4);
-  const moreNote = (rows: number, cap: number) => (rows > cap ? 20 : 0);
+  const moreNote = (rows: number, cap: number) => (rows > cap ? 24 : 0);
 
   const blocks: Block[] = [
     {
       key: 'head',
-      height: 48 + (content.usedFallbackPeriod ? 48 : 0) + tileRows * 66 + (tileRows - 1) * 12 + GAP,
+      height: 46 + 20 + (content.usedFallbackPeriod ? 48 : 0) + tileRows * TILE + (tileRows - 1) * 12,
       node: (
         <div className="space-y-5">
           <div>
@@ -132,7 +135,7 @@ export function ReportPdfPreview({
     blocks.push({
       key: 'campaigns',
       height:
-        SECTION_TITLE - 14 +
+        32 +
         TABLE_HEAD +
         rows * ROW +
         moreNote(campaigns.rows.length, MAX_CAMPAIGN_ROWS),

@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 import { EMPTY_VALUE, fmtCompact, fmtMetric } from '@/lib/format';
 import { useIsTablet } from '@/hooks/useMediaQuery';
 import { Card } from '@/components/ui';
-import { FilterSelect, SectionTitle } from '@/components/page';
+import { FilterMultiSelect, FilterSelect, SectionTitle } from '@/components/page';
 import type { BenchmarkCampaign } from '@/types';
 import {
   MIN_COMPARE_SAMPLE,
@@ -15,6 +15,7 @@ import {
   type Stats,
 } from '../lib/benchmarks';
 import type { CrossMarketConfig, CrossMetric } from '../lib/compareViews';
+import { uniqueSorted } from '@/lib/collections';
 
 type MetricKey = CrossMetric;
 
@@ -118,8 +119,8 @@ export function CrossMarket({
   onChange: (config: CrossMarketConfig) => void;
 }) {
   const { t, dateLocale } = useI18n();
-  const industries = useMemo(() => [...new Set(pool.map((c) => c.industry))].sort(), [pool]);
-  const markets = useMemo(() => [...new Set(pool.map((c) => c.market))].sort(), [pool]);
+  const industries = useMemo(() => uniqueSorted(pool.map((c) => c.industry)), [pool]);
+  const markets = useMemo(() => uniqueSorted(pool.map((c) => c.market)), [pool]);
   // Start where there is a comparison to read straight away — until the config
   // says otherwise.
   const start = useMemo(() => startingPoint(pool), [pool]);
@@ -143,17 +144,6 @@ export function CrossMarket({
       return (code: string) => code;
     }
   }, [dateLocale]);
-
-  // A click adds a country (after the ones already picked) or drops it — but
-  // never the last one.
-  const toggleMarket = (m: string) =>
-    update({
-      markets: picked.includes(m)
-        ? picked.length > 1
-          ? picked.filter((x) => x !== m)
-          : picked
-        : [...picked, m],
-    });
 
   const metric = METRICS.find((m) => m.key === metricKey) ?? METRICS[0];
 
@@ -210,34 +200,20 @@ export function CrossMarket({
           {t('cmp.cross.title')}
         </SectionTitle>
       </div>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        {/* Every country is a chip you can switch on and off. */}
-        <div
-          role="group"
-          aria-label={t('cmp.cross.markets')}
-          className="flex min-w-0 flex-wrap gap-1.5 sm:flex-1"
-        >
-          {markets.map((m) => {
-            const on = picked.includes(m);
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleMarket(m)}
-                className={cn(
-                  'tnum rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brame-teal/50',
-                  on
-                    ? 'border-brame-teal bg-brame-teal text-white dark:border-brame-lime dark:bg-brame-lime dark:text-brame-dark'
-                    : 'border-gray-200 text-gray-600 hover:border-brame-teal/50 hover:bg-brame-teal/5 dark:border-white/15 dark:text-gray-300 dark:hover:border-brame-lime/50 dark:hover:bg-brame-lime/10',
-                )}
-              >
-                {countryName(m)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="order-first grid grid-cols-1 gap-2 sm:order-none sm:flex sm:flex-wrap">
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        {/* The countries on the left — one dropdown with every country, the base
+            highlighted in it — and the industry and metric on the right. */}
+        <FilterMultiSelect
+          className="w-full sm:w-52"
+          ariaLabel={t('cmp.cross.markets')}
+          values={picked}
+          onChange={(next) => update({ markets: next })}
+          options={markets.map((m) => ({ value: m, label: countryName(m) }))}
+          contentClassName="max-h-96"
+          highlight={comparing ? base : undefined}
+          highlightBadge={<BaseBadge />}
+        />
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
           <FilterSelect
             className="w-full sm:w-44"
             value={industry}

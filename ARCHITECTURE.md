@@ -38,7 +38,7 @@ src/
 │   │                       ListToolbar, SearchInput, FilterSelect, FilterMultiSelect,
 │   │                       FilterSheet (slide-in tray), Toolbar buttons
 │   ├── display/            StatTile/SummaryTile/StatGrid, ItemCard, ListItemButton,
-│   │                       ReadOnlyRow/SettingRow/ListRow, DeltaValue, RingProgress, TextLink,
+│   │                       ReadOnlyRow/SettingRow/ListRow, DeltaValue, TextLink,
 │   │                       TruncatedText (ellipsis + tooltip when clipped), …
 │   ├── feedback/           LoadingState, ErrorState, EmptyState/EmptyText, ConfirmDialog
 │   ├── charts/             Recharts theme (colours, axis/tooltip styles)
@@ -49,7 +49,7 @@ src/
 │                         usePersistentState, useSimulatedAction, useMediaQuery,
 │                         useInfiniteScroll, …
 ├── i18n/                 I18nProvider, useI18n, useFormatters, locales/{en,de}.ts
-├── lib/                  Pure utilities: format, clock, storage, text, sort, cn,
+├── lib/                  Pure utilities: format, clock, storage, text, collections, sort, cn,
 │                         exportXlsx, createStrictContext
 ├── config/               paths.ts (every URL), storageKeys.ts (every localStorage key), features.ts (on/off switches)
 ├── types/                The domain model (Campaign, Seat, EmailReport, …)

@@ -10,6 +10,6 @@ import { hasAccess, useSession, type Access } from '@/features/session';
  */
 export function RequireAccess({ access, children }: { access: Access; children: ReactNode }) {
   const session = useSession();
-  if (!hasAccess(session, access)) return <Navigate to={paths.overview} replace />;
+  if (!hasAccess(session, access)) return <Navigate to={paths.campaigns} replace />;
   return <>{children}</>;
 }

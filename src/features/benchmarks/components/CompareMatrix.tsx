@@ -49,9 +49,10 @@ function headerOf(col: MatrixColumn, subject: CompareSubject, t: TranslateFn) {
  *  own column (teal) comes first, so the first benchmark is plain. */
 const stripe = (i: number) => (i % 2 === 1 ? 'bg-gray-100/70 dark:bg-white/[0.05]' : '');
 
-const deltaPp = (own: number, bench: number) => (own - bench) * 100;
-const fmtPp = (pp: number) =>
-  `${pp >= 0 ? '▲' : '▼'} ${Math.abs(pp).toFixed(Math.abs(pp) < 10 ? 2 : 1)} pp`;
+/** How far a column sits above (+) or below (−) the pick, in points. */
+const deltaPp = (own: number, bench: number) => (bench - own) * 100;
+const fmtColumnDelta = (pp: number) =>
+  `${pp >= 0 ? '▲' : '▼'} ${Math.abs(pp).toFixed(Math.abs(pp) < 10 ? 2 : 1)}`;
 
 function Cell({
   metric,
@@ -87,7 +88,7 @@ function Cell({
             pp >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400',
           )}
         >
-          {fmtPp(pp)}
+          {fmtColumnDelta(pp)}
         </div>
       )}
     </div>
@@ -191,6 +192,18 @@ export function CompareMatrix({
         </p>
       ) : (
         <>
+          {/* The deltas are the pick against each column, not the column's own
+              result — spelled out so a red number under a column isn't misread. */}
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-xs text-gray-500 dark:text-gray-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-green-500" />
+              {t('cmp.matrix.legendAbove')}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-red-500" />
+              {t('cmp.matrix.legendBelow')}
+            </span>
+          </p>
           <div className="flex overflow-x-auto">
             {/* Fixed columns, filling the card when there is room; on a phone the
                 table keeps a readable width per column and scrolls sideways. */}

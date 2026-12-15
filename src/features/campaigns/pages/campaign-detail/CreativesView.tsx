@@ -224,7 +224,7 @@ function CreativeDetail({
 
   return (
     <div className="space-y-6">
-      <StatGrid columns={total?.conversions != null ? 5 : 4}>
+      <StatGrid columns={4}>
         <StatTile
           label={t('daily.col.impressions')}
           value={fmtInt(creative.impressions)}
@@ -245,13 +245,6 @@ function CreativeDetail({
           value={pct(total?.viewability ?? null)}
           icon={<MetricIcon metric="viewability" />}
         />
-        {total?.conversions != null && (
-          <StatTile
-            label={t('daily.col.conversions')}
-            value={fmtInt(total.conversions)}
-            icon={<MetricIcon metric="conversions" />}
-          />
-        )}
       </StatGrid>
 
       <DailyTrendCard rows={rows} title={t('creatives.chartTitle', { name: creative.format })} />

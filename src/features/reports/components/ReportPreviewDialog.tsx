@@ -46,9 +46,7 @@ export function ReportPreviewDialog({
   const { content, name, scopeLabel, period, subject, attachment, csv } = useReportRendering(draft);
   const [tab, setTab] = useState<PreviewTab>('email');
   const format = draft.format;
-  // An email-only report has no file; a format change can strand the tab.
-  const activeTab: PreviewTab = format === 'email' ? 'email' : tab;
-  const FileIcon = format === 'email' ? Mail : FILE_ICON[format];
+  const FileIcon = FILE_ICON[format];
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -58,10 +56,9 @@ export function ReportPreviewDialog({
           <DialogDescription>{description ?? t('reports.preview.description')}</DialogDescription>
         </DialogHeader>
 
-        {format !== 'email' && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Tabs
-              value={activeTab}
+              value={tab}
               onChange={setTab}
               groupLabel={t('reports.preview.title')}
               options={[
@@ -85,17 +82,15 @@ export function ReportPreviewDialog({
                 },
               ]}
             />
-            {activeTab === 'file' && (
+            {tab === 'file' && (
               <p className="min-w-0 flex-1 text-xs text-gray-500 dark:text-gray-400">
                 {t(`reports.preview.fileNote.${format}`)}
               </p>
             )}
           </div>
-        )}
 
-        {activeTab === 'email' && (
+        {tab === 'email' && (
           <ReportEmailPreview
-            draft={draft}
             content={content}
             name={name}
             scopeLabel={scopeLabel}
@@ -106,10 +101,10 @@ export function ReportPreviewDialog({
           />
         )}
 
-        {activeTab === 'file' && format === 'pdf' && (
+        {tab === 'file' && format === 'pdf' && (
           <ReportPdfPreview content={content} name={name} scopeLabel={scopeLabel} period={period} />
         )}
-        {activeTab === 'file' && format === 'excel' && attachment && (
+        {tab === 'file' && format === 'excel' && attachment && (
           <ReportExcelPreview
             content={content}
             name={name}
@@ -118,7 +113,7 @@ export function ReportPreviewDialog({
             fileName={attachment}
           />
         )}
-        {activeTab === 'file' && format === 'csv' && (
+        {tab === 'file' && format === 'csv' && (
           <pre className="max-h-96 overflow-auto rounded-xl border border-gray-200 bg-white p-4 font-mono text-xs leading-relaxed text-gray-800">
             {csv}
           </pre>

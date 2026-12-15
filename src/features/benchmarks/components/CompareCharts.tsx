@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { TODAY } from '@/lib/clock';
+import { cn } from '@/lib/cn';
 import { fmtMetric } from '@/lib/format';
 import {
   Card,
@@ -22,55 +23,65 @@ import {
   sliceStats,
   type BenchmarkMetric,
   type BenchmarkScope,
-  type BucketRank,
   type SliceDim,
 } from '../lib/benchmarks';
 import { bucketName, dimLabel } from '../lib/compareLabels';
 import { MAX_COMPARE_CHARTS, type CompareChart } from '../lib/compareViews';
 
-/** Buckets on the card itself (the top ones); the rest open in a modal. */
-const SHOWN = 8;
+/** Buckets on the card itself (the top ones); the rest open in a modal. The
+ *  KLEA average is always one more bar under them, so a card has 8 bars. */
+const SHOWN = 7;
 
 /** The dropdown is narrow, so a long metric name gets a short form there. */
 const SHORT_METRIC_LABEL: Partial<Record<BenchmarkMetric, string>> = {
   engagementRate: 'cmp.charts.metricShort.engagementRate',
 };
 
-/** One ranked bucket: its name and value over a bar, with the KLEA average as
- *  a dashed tick on the track. */
-function BucketRow({
-  rank,
+/** One bar: a name and its value over a track. The KLEA average is the same
+ *  bar in a different colour instead of a marker on every other one. */
+function BarRow({
+  label,
+  value,
   metric,
-  brame,
   max,
+  rank,
+  average = false,
 }: {
-  rank: BucketRank;
+  label: string;
+  value: number;
   metric: BenchmarkMetric;
-  brame: number | null;
   max: number;
+  /** Place in the ranking (1 = best); the KLEA average has none. */
+  rank?: number;
+  average?: boolean;
 }) {
-  const { t } = useI18n();
   return (
     <li>
       <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-        <span className="truncate text-gray-600 dark:text-gray-300" title={bucketName(t, rank.label)}>
-          {bucketName(t, rank.label)}
+        <span className="tnum w-4 shrink-0 text-right text-gray-400 dark:text-gray-500">{rank}</span>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate',
+            average
+              ? 'font-medium text-brame-dark dark:text-gray-100'
+              : 'text-gray-600 dark:text-gray-300',
+          )}
+          title={label}
+        >
+          {label}
         </span>
         <span className="tnum shrink-0 font-medium text-brame-dark dark:text-gray-100">
-          {fmtMetric(metric, rank.avg)}
+          {fmtMetric(metric, value)}
         </span>
       </div>
-      <div className="relative h-1 rounded-full bg-gray-100 dark:bg-white/10">
+      <div className="ml-6 h-1.5 rounded-full bg-gray-100 dark:bg-white/10">
         <div
-          className="h-full rounded-full bg-brame-teal/60 dark:bg-brame-lime/60"
-          style={{ width: `${(rank.avg / max) * 100}%` }}
+          className={cn(
+            'h-full rounded-full',
+            average ? 'bg-amber-500 dark:bg-amber-400' : 'bg-brame-teal/60 dark:bg-brame-lime/60',
+          )}
+          style={{ width: `${(value / max) * 100}%` }}
         />
-        {brame !== null && (
-          <span
-            className="absolute -top-1 h-3 border-l border-dashed border-gray-500 dark:border-gray-400"
-            style={{ left: `${(brame / max) * 100}%` }}
-          />
-        )}
       </div>
     </li>
   );
@@ -138,14 +149,11 @@ function BucketChart({
         </p>
       ) : (
         <ul className="space-y-2.5">
-          {rows.map((r) => (
-            <BucketRow
-              key={r.key}
-              rank={r}
-              metric={metric}
-              brame={brame}
-              max={max}
-            />
+          {brame !== null && (
+            <BarRow average label={t('cmp.charts.kleaAverage')} value={brame} metric={metric} max={max} />
+          )}
+          {rows.map((r, i) => (
+            <BarRow key={r.key} rank={i + 1} label={bucketName(t, r.label)} value={r.avg} metric={metric} max={max} />
           ))}
         </ul>
       )}
@@ -160,9 +168,6 @@ function BucketChart({
           >
             {t('cmp.charts.more', { count: hidden })}
           </button>
-        )}
-        {brame !== null && (
-          <div>{t('cmp.charts.average', { value: fmtMetric(metric, brame) })}</div>
         )}
       </div>
 
@@ -181,21 +186,13 @@ function BucketChart({
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-2.5">
-            {ranked.map((r) => (
-              <BucketRow
-                key={r.key}
-                rank={r}
-                metric={metric}
-                brame={brame}
-                max={maxAll}
-              />
+            {brame !== null && (
+              <BarRow average label={t('cmp.charts.kleaAverage')} value={brame} metric={metric} max={maxAll} />
+            )}
+            {ranked.map((r, i) => (
+              <BarRow key={r.key} rank={i + 1} label={bucketName(t, r.label)} value={r.avg} metric={metric} max={maxAll} />
             ))}
           </ul>
-          {brame !== null && (
-            <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-              {t('cmp.charts.average', { value: fmtMetric(metric, brame) })}
-            </p>
-          )}
         </DialogContent>
       </Dialog>
       )}
@@ -223,7 +220,7 @@ function AddChartSlot({ onAdd }: { onAdd: () => void }) {
 
 /**
  * Up to MAX_COMPARE_CHARTS ranked-bucket charts in one row, each showing its top
- * SHOWN buckets. Each picks its own metric and grouping. With a `scope`, the
+ * SHOWN buckets plus the KLEA average as the first, differently coloured bar. Each picks its own metric and grouping. With a `scope`, the
  * ranking covers that period and those markets instead of the rolling 12 months. While there is room, an empty "Add chart"
  * slot sits after the last chart. `actions` sits in the header — the Overview
  * puts its saved-views menu there.
@@ -254,14 +251,7 @@ export function CompareCharts({
     <Card>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-3xl">
-          <SectionTitle
-            hint={t(scope ? 'cmp.charts.hintPortfolio' : 'cmp.charts.hintRolling', {
-              max: MAX_COMPARE_CHARTS,
-              top: SHOWN,
-            })}
-          >
-            {t('cmp.charts.title')}
-          </SectionTitle>
+          <SectionTitle>{t('cmp.charts.title')}</SectionTitle>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -278,13 +268,6 @@ export function CompareCharts({
           />
         ))}
         {!full && <AddChartSlot onAdd={add} />}
-      </div>
-      <div className="mt-4 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-        <span
-          aria-hidden
-          className="h-3 border-l border-dashed border-gray-500 dark:border-gray-400"
-        />
-        {t('cmp.charts.legend')}
       </div>
     </Card>
   );

@@ -13,7 +13,7 @@ import { Card, CardFooter, Tabs } from '@/components/ui';
 import { EmptyText, TableSkeleton } from '@/components/feedback';
 import { ListToolbar, Page, PageHeader, SearchInput, ToolbarResetButton } from '@/components/page';
 import { Pagination, SortableTh, Table, Td, Th, Tr } from '@/components/table';
-import { TextLink } from '@/components/display';
+import { IndustryPill, TextLink } from '@/components/display';
 import { TODAY } from '@/lib/clock';
 import { buildPortfolioSummary, useCampaigns, type PortfolioSummary } from '@/features/campaigns';
 import type { Company } from '@/types';
@@ -165,7 +165,7 @@ function ClientRow({ company, stats }: { company: Company; stats?: ClientStats }
               </TextLink>
               {!!stats?.liveCount && <Radio size={11} className="flex-shrink-0 text-green-500" />}
             </div>
-            <div className="truncate text-xs text-gray-400 dark:text-gray-500">{company.industry}</div>
+            <IndustryPill industry={company.industry} className="mt-0.5 max-w-full truncate" />
           </div>
         </div>
       </Td>

@@ -161,7 +161,7 @@ export function EmailReportCard({
         </span>
       </div>
 
-      <ReportPreviewDialog open={previewing} onClose={() => setPreviewing(false)} draft={draft} recipients={report.recipients} />
+      <ReportPreviewDialog open={previewing} onClose={() => setPreviewing(false)} draft={draft} recipients={report.recipients} description={t('reports.card.previewNote')} />
     </Card>
   );
 }

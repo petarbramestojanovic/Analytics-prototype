@@ -1,24 +1,26 @@
 import { useMemo } from 'react';
-import { Download, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { TODAY } from '@/lib/clock';
-import { exportToXlsx } from '@/lib/exportXlsx';
 import { EMPTY_VALUE, fmtCompact, fmtInt, fmtMetric, fmtPct } from '@/lib/format';
-import { Button, Callout, Card, Pill, ProgressBar } from '@/components/ui';
-import { SectionTitle } from '@/components/page';
+import { Callout, Card, FloatingTip, Pill, ProgressBar, TipText, Tooltip } from '@/components/ui';
+import { EmptyText } from '@/components/feedback';
+import { IndustryPill } from '@/components/display';
+import { FilterSelect, SectionTitle } from '@/components/page';
+import { useSearchParamState } from '@/hooks/useSearchParamState';
 import { Table, Td, Th, Tr } from '@/components/table';
 import type { BenchmarkCreative } from '@/types';
 import { TrendIcon } from './TrendIndicator';
 import {
   BENCHMARK_METRICS,
   groupMechanics,
-  meetsSample,
   MIN_COMPARE_SAMPLE,
   type BenchmarkMetric,
   type BenchmarkScope,
   type MechanicGroup,
   type Trend,
 } from '../lib/benchmarks';
+import { uniqueSorted } from '@/lib/collections';
 
 const MONTH_MS = 30 * 86_400_000;
 
@@ -34,16 +36,43 @@ function demandTrend(starts: number[], end: string) {
   return { recent, prior, trend };
 }
 
+/** The industry a mechanic is booked in most: the lilac chip and its share of
+ *  the mechanic's creatives; the tip says what that number is. */
+function MechanicIndustry({ mechanic, creatives }: { mechanic: string; creatives: BenchmarkCreative[] }) {
+  const { t } = useI18n();
+  const counts = new Map<string, number>();
+  for (const c of creatives) counts.set(c.industry, (counts.get(c.industry) ?? 0) + 1);
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const top = ranked[0];
+  if (!top) return <span className="text-gray-300 dark:text-gray-600">{EMPTY_VALUE}</span>;
+  const share = (n: number) => fmtPct(n / creatives.length, 0);
+  return (
+    <FloatingTip
+      focusable
+      content={
+        <TipText>
+          {t('mechanics.industryTip.body', { industry: top[0], share: share(top[1]), count: creatives.length, mechanic })}
+        </TipText>
+      }
+    >
+      <span className="inline-flex items-center gap-1.5">
+        <IndustryPill industry={top[0]} />
+        <span className="tnum text-xs text-gray-500 dark:text-gray-400">{share(top[1])}</span>
+      </span>
+    </FloatingTip>
+  );
+}
+
 /**
  * Benchmarks by game mechanic (Tap to Reveal, Matchmaker, Carousel …), KLEA
  * view only. A mechanic belongs to a creative — one size, one mechanic — and a
  * campaign can run several, so this counts and averages creatives, not
  * campaigns. The list of mechanics is whatever the data holds, so a new one
- * appears as soon as it is booked. Deliberately one level and no finer: split
- * by market or industry a mechanic would stand on one or two flights. An
- * average appears once at least MIN_COMPARE_SAMPLE creatives back it; how often
- * a mechanic is booked always shows, which is the other use: what to invest in
- * and what to retire.
+ * appears as soon as it is booked. An industry can be picked to see which
+ * mechanics it books and how they perform; a narrow cut stands on few
+ * creatives, so an average appears only once at least MIN_COMPARE_SAMPLE back
+ * it, while how often a mechanic is booked always shows — the other use: what
+ * to invest in and what to retire. The period follows the picker on the page.
  */
 export function MechanicsView({
   creatives,
@@ -56,15 +85,23 @@ export function MechanicsView({
   periodEnd: string;
 }) {
   const { t } = useI18n();
-  const groups = useMemo(() => groupMechanics(creatives, TODAY, scope), [creatives, scope]);
+  const [industryParam, setIndustry] = useSearchParamState('industry', 'all');
+  const industries = useMemo(() => uniqueSorted(creatives.map((c) => c.industry)), [creatives]);
+  const industry = industries.includes(industryParam) ? industryParam : 'all';
+  // Everything below reads the creatives of the picked industry only.
+  const pool = useMemo(
+    () => (industry === 'all' ? creatives : creatives.filter((c) => c.industry === industry)),
+    [creatives, industry],
+  );
+  const groups = useMemo(() => groupMechanics(pool, TODAY, scope), [pool, scope]);
   // Start dates per mechanic across the whole pool, for the demand trend.
   const startsByMechanic = useMemo(() => {
     const by = new Map<string, number[]>();
-    for (const c of creatives) {
+    for (const c of pool) {
       if (c.mechanic) by.set(c.mechanic, [...(by.get(c.mechanic) ?? []), new Date(c.flightStart).getTime()]);
     }
     return by;
-  }, [creatives]);
+  }, [pool]);
   const totalCreatives = groups.reduce((sum, g) => sum + g.creativeCount, 0);
   const top = groups[0];
   const lowDemand = groups.filter((g) => totalCreatives && g.creativeCount / totalCreatives < 0.08);
@@ -85,41 +122,25 @@ export function MechanicsView({
     return <span className="tnum font-medium">{fmtMetric(m, stats.avg)}</span>;
   };
 
-  const exportRows = () =>
-    exportToXlsx('benchmarks-mechanics.xlsx', groups, [
-      { key: 'mechanic', header: t('mechanics.col.mechanic') },
-      { key: 'creativeCount', header: t('mechanics.col.creatives') },
-      { key: 'campaignCount', header: t('mechanics.col.campaigns') },
-      {
-        key: 'share',
-        header: t('mechanics.col.share'),
-        format: (g: MechanicGroup) =>
-          fmtPct(totalCreatives ? g.creativeCount / totalCreatives : 0, 0),
-      },
-      { key: 'impressions', header: t('mechanics.col.impressions') },
-      ...BENCHMARK_METRICS.map((m) => ({
-        key: m,
-        header: t(`metric.${m}.label`),
-        format: (g: MechanicGroup) =>
-          meetsSample(g.stats[m]) ? fmtMetric(m, g.stats[m]!.avg) : EMPTY_VALUE,
-      })),
-    ]);
-
   return (
     <div className="space-y-5">
       <Callout>{t('mechanics.note', { min: MIN_COMPARE_SAMPLE })}</Callout>
 
       <Card padded={false}>
         <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
-          <SectionTitle hint={t('mechanics.hint')}>
+          <SectionTitle hint={t('mechanics.hint')} className="mb-0">
             <span className="inline-flex items-center gap-2">
               <Layers size={16} className="text-brame-teal" />
               {t('mechanics.title')}
             </span>
           </SectionTitle>
-          <Button icon={<Download size={13} />} onClick={exportRows} disabled={groups.length === 0}>
-            {t('common.exportCsv')}
-          </Button>
+          <FilterSelect
+            className="w-full sm:w-60"
+            value={industry}
+            onChange={setIndustry}
+            allLabel={t('mechanics.industry.all')}
+            options={industries.map((i) => ({ value: i, label: i }))}
+          />
         </div>
 
         {top && (
@@ -145,10 +166,23 @@ export function MechanicsView({
           <thead>
             <tr>
               <Th>{t('mechanics.col.mechanic')}</Th>
+              {industry === 'all' && (
+                <Th>
+                  <span className="inline-flex items-center gap-1">
+                    {t('mechanics.col.industries')}
+                    <Tooltip text={t('mechanics.col.industriesHint')} />
+                  </span>
+                </Th>
+              )}
               <Th align="right">{t('mechanics.col.creatives')}</Th>
               <Th align="right">{t('mechanics.col.campaigns')}</Th>
               <Th>{t('mechanics.col.share')}</Th>
-              <Th align="center">{t('mechanics.col.demand')}</Th>
+              <Th align="center">
+                <span className="inline-flex items-center gap-1">
+                  {t('mechanics.col.demand')}
+                  <Tooltip text={t('mechanics.col.demandHint')} />
+                </span>
+              </Th>
               <Th align="right">{t('mechanics.col.impressions')}</Th>
               {BENCHMARK_METRICS.map((m) => (
                 <Th key={m} align="center">
@@ -171,6 +205,11 @@ export function MechanicsView({
                       </span>
                     )}
                   </Td>
+                  {industry === 'all' && (
+                    <Td>
+                      <MechanicIndustry mechanic={g.mechanic} creatives={g.creatives} />
+                    </Td>
+                  )}
                   <Td align="right">{fmtInt(g.creativeCount)}</Td>
                   <Td align="right">{fmtInt(g.campaignCount)}</Td>
                   <Td>
@@ -210,6 +249,11 @@ export function MechanicsView({
             })}
           </tbody>
         </Table>
+        {groups.length === 0 && (
+          <EmptyText className="py-10">
+            {t('mechanics.empty', { industry: industry === 'all' ? t('mechanics.industry.all') : industry })}
+          </EmptyText>
+        )}
       </Card>
     </div>
   );

@@ -44,7 +44,9 @@ export const publicRoutes: AppRoute[] = [
 
 /** Rendered inside the app shell (sidebar + top bar). */
 export const appRoutes: AppRoute[] = [
-  { path: paths.overview, Page: page(() => import('@/features/overview/pages/OverviewPage'), 'OverviewPage'), access: 'everyone' },
+  // The Overview page (features/overview) is parked: no route, no sidebar link. Re-add
+  // `{ path: paths.overview, Page: page(() => import('@/features/overview/pages/OverviewPage'), 'OverviewPage'), access: 'everyone' }`
+  // here and the nav item in app/navigation.ts to bring it back. Campaigns is the home page.
   { path: paths.campaigns, Page: page(() => import('@/features/campaigns/pages/campaign-list/CampaignsPage'), 'CampaignsPage'), access: 'everyone' },
   {
     path: paths.campaign(':id'),

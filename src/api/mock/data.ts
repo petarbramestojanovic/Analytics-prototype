@@ -155,8 +155,8 @@ function buildSeries(o: SeriesOpts): SourceSeries {
 
 /** Stand-ins for what sales briefs in Salesforce: the main goal, the
  *  guaranteed floor and the budget (the last two are Klea-internal). The goal
- *  is always a metric the campaign's primary source can measure (ATK campaigns
- *  are briefed on viewability, the rest mostly on engagement); one campaign is
+ *  is always a metric the campaign's primary source can measure (mostly engagement; viewability is not
+ *  used as a main goal for now); one campaign is
  *  left un-briefed to exercise the empty state. Targets sit near the seeded
  *  actuals so the portfolio shows a mix of on-target and behind. Replace with
  *  the Salesforce fields once the API provides them. */
@@ -167,8 +167,8 @@ function briefFor(
     return { primaryKpi: null, performanceGuarantee: null, totalBudget: null };
   const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
   let primaryKpi: PrimaryKpi;
-  if (s.primarySource === 'atk') primaryKpi = { metric: 'viewability', target: 0.8 };
-  else if (s.primarySource === 'custom' && s.seed % 2 === 1)
+  // Viewability is not offered as a main goal for now.
+  if (s.primarySource === 'custom' && s.seed % 2 === 1)
     primaryKpi = { metric: 'completionRate', target: 0.45 };
   else
     primaryKpi = {
@@ -426,7 +426,7 @@ export const campaigns: Campaign[] = seeds.map(buildCampaign).map(withDelivery);
 // Email reports
 //
 // Deliberately covers every state the view has to render without manual
-// testing: never sent, paused, weekly vs monthly, pdf vs emailBody, and a
+// testing: never sent, paused, weekly vs monthly, pdf vs excel, and a
 // client with more than one report.
 // ---------------------------------------------------------------------------
 
@@ -440,7 +440,7 @@ export const emailReports: EmailReport[] = [
     granularity: 'total',
     cadence: 'weekly',
     dayOfWeek: 'mon',
-    format: 'email',
+    format: 'pdf',
     enabled: true,
     lastSentAt: '2026-10-28T08:00:00+01:00',
   },
@@ -465,7 +465,7 @@ export const emailReports: EmailReport[] = [
     granularity: 'daily',
     cadence: 'weekly',
     dayOfWeek: 'fri',
-    format: 'email',
+    format: 'excel',
     enabled: true,
     // Never sent: its first scheduled run failed (see reportRuns).
     lastSentAt: null,
@@ -504,7 +504,7 @@ export const emailReports: EmailReport[] = [
     metrics: ['impressions', 'ctr', 'viewability'],
     granularity: 'daily',
     cadence: 'daily',
-    format: 'email',
+    format: 'excel',
     enabled: true,
     lastSentAt: '2026-10-24T08:00:00+02:00',
   },
@@ -740,7 +740,7 @@ export const reportRuns: ReportRun[] = [
     trigger: 'scheduled',
     status: 'failed',
     recipientCount: 1,
-    format: 'email',
+    format: 'pdf',
     failureReason: 'kevin.brandt@swisscom.ch rejected the message',
   },
 ];

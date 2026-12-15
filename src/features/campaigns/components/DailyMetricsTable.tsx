@@ -1,13 +1,17 @@
+import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useFormatters, useI18n, type TranslateFn } from '@/i18n';
 import { EMPTY_VALUE, fmtInt, fmtPct } from '@/lib/format';
 import { exportToXlsx, type ExportColumn } from '@/lib/exportXlsx';
 import { Button, TipText, TipTitle } from '@/components/ui';
 import { SectionTitle } from '@/components/page';
-import { HeaderHint, Table, Td, Th } from '@/components/table';
+import { HeaderHint, SortableTh, Table, Td } from '@/components/table';
+import { toggleSort, type SortState } from '@/lib/sort';
 import type { ReactNode } from 'react';
 import type { DailyRow } from '../lib/dailyMetrics';
 import { NotMeasured } from './NotMeasured';
+
+type SortKey = 'date' | 'impressions' | ColumnId;
 
 type ColumnId =
   | 'engagements'
@@ -41,6 +45,20 @@ export function DailyMetricsTable({
 }) {
   const { t } = useI18n();
   const { fmtDateLong } = useFormatters();
+
+  // Day and date are the same order, so both sort by date. Days a source
+  // doesn't measure always sink to the bottom, whichever way it sorts.
+  const [sort, setSort] = useState<SortState<SortKey>>({ key: 'date', desc: false });
+  const sortedRows = useMemo(() => {
+    const dir = sort.desc ? -1 : 1;
+    const valueOf = (r: DailyRow) => (sort.key === 'date' ? r.date : r[sort.key]);
+    return [...rows].sort((a, b) => {
+      const x = valueOf(a);
+      const y = valueOf(b);
+      if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;
+      return dir * (typeof x === 'string' ? x.localeCompare(String(y)) : x - Number(y));
+    });
+  }, [rows, sort]);
 
   const label = (id: ColumnId) => t(`daily.col.${id}`);
   const hintFor = (id: ColumnId): ReactNode => (
@@ -118,9 +136,19 @@ export function DailyMetricsTable({
       <Table className="max-h-[30rem] overflow-y-auto">
         <thead>
           <tr>
-            <Th className={stickyHead}>{t('daily.col.day')}</Th>
-            <Th className={stickyHead}>{t('daily.col.date')}</Th>
-            <Th align="right" className={stickyHead}>
+            <SortableTh col="date" sort={sort} onToggle={(c) => setSort((p) => toggleSort(p, c))} className={stickyHead}>
+              {t('daily.col.day')}
+            </SortableTh>
+            <SortableTh col="date" sort={sort} onToggle={(c) => setSort((p) => toggleSort(p, c))} className={stickyHead}>
+              {t('daily.col.date')}
+            </SortableTh>
+            <SortableTh
+              col="impressions"
+              align="right"
+              sort={sort}
+              onToggle={(c) => setSort((p) => toggleSort(p, c))}
+              className={stickyHead}
+            >
               <span className="inline-flex items-center gap-1">
                 {t('daily.col.impressions')}
                 <HeaderHint>
@@ -128,16 +156,23 @@ export function DailyMetricsTable({
                   <TipText>{t('metric.impressions.help')}</TipText>
                 </HeaderHint>
               </span>
-            </Th>
+            </SortableTh>
             {columns.map((id) => (
-              <Th key={id} align="right" className={stickyHead}>
+              <SortableTh
+                key={id}
+                col={id}
+                align="right"
+                sort={sort}
+                onToggle={(c) => setSort((p) => toggleSort(p, c))}
+                className={stickyHead}
+              >
                 {header(id)}
-              </Th>
+              </SortableTh>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {sortedRows.map((row) => (
             <tr key={row.date} className="transition-colors hover:bg-gray-50 dark:hover:bg-white/5">
               <Td className="text-gray-400 dark:text-gray-500">
                 {t('daily.dayN', { n: row.day })}

@@ -30,6 +30,9 @@ export function ReportTable({
   const rows = maxRows ? sheet.rows.slice(0, maxRows) : sheet.rows;
   const hidden = sheet.rows.length - rows.length;
   const dense = sheet.headers.length >= DENSE_FROM;
+  // Long names (campaigns) get room so they stay on one line instead of being
+  // squeezed into a column of wrapped text by the figures beside them.
+  const wideLabels = !dense && sheet.rows.some((r) => (r[0]?.length ?? 0) > 12);
   const headCls = dense ? denseHead : head;
   const bodyCls = dense ? denseCell : cellCls;
 
@@ -51,7 +54,11 @@ export function ReportTable({
               {row.map((value, c) => (
                 <td
                   key={c}
-                  className={cn(bodyCls, c < sheet.labelColumns && 'text-left font-medium')}
+                  className={cn(
+                    bodyCls,
+                    c < sheet.labelColumns && 'text-left font-medium',
+                    c === 0 && wideLabels && 'min-w-[12rem] whitespace-nowrap',
+                  )}
                 >
                   {bars && bars.column === c ? (
                     <span className="inline-flex items-center justify-end gap-1.5">

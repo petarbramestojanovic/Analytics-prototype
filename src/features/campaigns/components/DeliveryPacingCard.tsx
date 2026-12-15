@@ -1,20 +1,20 @@
-import { ArrowRight, CalendarDays, Info } from 'lucide-react';
-import { useFormatters, useI18n } from '@/i18n';
+import { Info } from 'lucide-react';
+import { useI18n } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { fmtCompact, fmtPct } from '@/lib/format';
 import { Card, Pill } from '@/components/ui';
 import type { Campaign } from '@/types';
-import { DELIVERY_HEALTH_BAR_CLASS, DELIVERY_HEALTH_TONE, deliveryPacing } from '../lib/delivery';
+import { DELIVERY_HEALTH_BAR_CLASS, DELIVERY_HEALTH_TONE, deliveryPacing, effectiveHealth } from '../lib/delivery';
 import { flightProgress } from '../lib/flight';
-import { isLiveCampaign, primarySeries } from '../lib/sources';
+import { primarySeries } from '../lib/sources';
 import { DeliveryTip } from './DeliveryTip';
 
 /**
  * The first thing on a campaign: how much of the booking has been delivered
  * and whether that is on pace for the runtime elapsed. The big number is the
  * current status; the bar's colour (and the tick marking where it should be by
- * now) is the pace verdict from the backend. Flight dates and runtime sit
- * underneath, since the pace only means something against them.
+ * now) is the pace verdict from the backend. The runtime bar sits right under
+ * the delivery bar, live or ended, so the two read as a comparison.
  */
 export function DeliveryPacingCard({
   campaign,
@@ -24,9 +24,9 @@ export function DeliveryPacingCard({
   className?: string;
 }) {
   const { t } = useI18n();
-  const { fmtDateLong } = useFormatters();
   const pacing = deliveryPacing(campaign);
-  const { health, expectedPacing } = campaign.delivery;
+  const { expectedPacing } = campaign.delivery;
+  const health = effectiveHealth(campaign.delivery.health, pacing, expectedPacing);
   const flight = flightProgress(campaign);
   const delivered = primarySeries(campaign)?.totals.impressions ?? 0;
   const booked = campaign.salesforce.bookedImpressions;
@@ -99,31 +99,58 @@ export function DeliveryPacingCard({
               </div>
             </div>
 
-            {/* The bar: fill = delivered share, tick = where it should be by now. */}
-            <div className="relative mt-4">
-              <div className="h-3 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
-                <div
-                  className={cn(
-                    'h-full rounded-full transition-all',
-                    health ? DELIVERY_HEALTH_BAR_CLASS[health] : 'bg-brame-teal dark:bg-brame-lime',
+            {/* Delivery against runtime: two bars on the same 0–100% scale. */}
+            <div className="mt-4 space-y-3">
+              <div>
+                <div className="tnum mb-1 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <span className="font-medium">{t('detail.pacing.barDelivery')}</span>
+                  <span>{fmtPct(pacing, 0)}</span>
+                </div>
+                <div className="relative">
+                  <div className="h-3 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
+                    <div
+                      className={cn(
+                        'h-full rounded-full transition-all',
+                        health ? DELIVERY_HEALTH_BAR_CLASS[health] : 'bg-brame-teal dark:bg-brame-lime',
+                      )}
+                      style={{ width: `${Math.min(Math.max(pacing, 0), 1) * 100}%` }}
+                    />
+                  </div>
+                  {/* Where delivery should be by now. */}
+                  {expectedPacing != null && (
+                    <div
+                      className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-brame-dark/70 dark:bg-white/80"
+                      style={{ left: `${Math.min(Math.max(expectedPacing, 0), 1) * 100}%` }}
+                      title={t('delivery.expectedLabel')}
+                    />
                   )}
-                  style={{ width: `${Math.min(Math.max(pacing, 0), 1) * 100}%` }}
-                />
+                </div>
+                {expectedPacing != null && (
+                  <div className="tnum mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                    <Info size={11} />
+                    {t('detail.pacing.expected', { pct: fmtPct(expectedPacing, 0) })}
+                    {Math.round(pacing * 100) < Math.round(expectedPacing * 100) && (
+                      <span className="font-medium">
+                        {' · '}
+                        {t('detail.pacing.behindBy', { pts: Math.round(expectedPacing * 100) - Math.round(pacing * 100) })}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-              {expectedPacing != null && (
-                <div
-                  className="absolute -top-1 bottom-[-4px] w-0.5 rounded bg-brame-dark/70 dark:bg-white/80"
-                  style={{ left: `${Math.min(Math.max(expectedPacing, 0), 1) * 100}%` }}
-                  title={t('delivery.expectedLabel')}
-                />
-              )}
+              <div>
+                <div className="tnum mb-1 flex items-center justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
+                  <span className="font-medium">{t('detail.pacing.barRuntime')}</span>
+                  <span>{runtime}</span>
+                </div>
+                <div className="h-3 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-brame-teal/70 transition-all dark:bg-brame-lime/70"
+                    style={{ width: `${flight.pct * 100}%` }}
+                  />
+                </div>
+              </div>
             </div>
-            {expectedPacing != null && (
-              <div className="tnum mt-1.5 flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                <Info size={11} />
-                {t('detail.pacing.expected', { pct: fmtPct(expectedPacing, 0) })}
-              </div>
-            )}
           </>
         )}
       </div>
@@ -146,30 +173,6 @@ export function DeliveryPacingCard({
         </dl>
       )}
 
-      {/* A live campaign shows its timeline in the page header instead. */}
-      {!isLiveCampaign(campaign) && (
-        <div className="space-y-2 border-t border-gray-100 pt-4 dark:border-white/10">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-sm">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <CalendarDays size={15} className="text-brame-teal dark:text-brame-lime" />
-              <span className="font-medium text-brame-dark dark:text-gray-100">
-                {fmtDateLong(campaign.flightStart)}
-              </span>
-              <ArrowRight size={12} className="text-gray-300 dark:text-gray-600" />
-              <span className="font-medium text-brame-dark dark:text-gray-100">
-                {fmtDateLong(campaign.flightEnd)}
-              </span>
-            </div>
-            <span className="tnum text-xs text-gray-500 dark:text-gray-400">{runtime}</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-white/10">
-            <div
-              className="h-full rounded-full bg-brame-teal/70 dark:bg-brame-lime/70"
-              style={{ width: `${flight.pct * 100}%` }}
-            />
-          </div>
-        </div>
-      )}
     </Card>
   );
 }

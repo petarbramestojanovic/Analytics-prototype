@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BarChart3, Download, TrendingUp } from 'lucide-react';
+import { BarChart3, TrendingUp } from 'lucide-react';
 import { paths } from '@/config/paths';
 import { useI18n } from '@/i18n';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -8,13 +8,12 @@ import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
 import { cn } from '@/lib/cn';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { EMPTY_VALUE, fmtCompact, fmtInt, fmtMetric, fmtSignedPct } from '@/lib/format';
-import { exportToXlsx } from '@/lib/exportXlsx';
 import { compareValues, toggleSort, type SortState } from '@/lib/sort';
-import { Button, CARD_LINK, Card, CardFooter, Pill, Tabs, Tooltip } from '@/components/ui';
-import { EmptyState, EmptyText, ErrorState, PageSkeleton } from '@/components/feedback';
+import { CARD_LINK, Card, CardFooter, Pill, Tabs, Tooltip } from '@/components/ui';
+import { EmptyState, ErrorState, PageSkeleton } from '@/components/feedback';
 import { FilterSelect, Page, PageHeader, PeriodPicker, SectionTitle, SortBar } from '@/components/page';
 import { Pagination, SortableTh, Table, Td, Th, Tr } from '@/components/table';
-import { CardStat, RingProgress, StatGrid, SummaryTile, TextLink } from '@/components/display';
+import { CardStat, StatGrid, SummaryTile, TextLink } from '@/components/display';
 import { MetricIcon, relativeChange } from '@/features/campaigns';
 import { useBenchmarks } from '@/api/hooks/useBenchmarks';
 import { useBenchmarkPeriod } from '../hooks/useBenchmarkPeriod';
@@ -26,7 +25,6 @@ import { TrendIcon } from '../components/TrendIndicator';
 import {
   BENCHMARK_METRICS,
   DIMENSIONS,
-  MIN_BENCHMARK_ACTIVE_DAYS,
   MIN_COMPARE_SAMPLE,
   meetsSample,
   parseBenchmarkMetric,
@@ -41,9 +39,6 @@ import {
  *  clears the sample floor, so a thin bucket never reads as "strong" or "weak". */
 const vsKlea = (own: Stats | null | undefined, overall: Stats | null): number | null =>
   meetsSample(own) && overall?.avg ? relativeChange(overall.avg, own.avg) : null;
-
-/** How many groups the ranking cards show. */
-const TOP_N = 10;
 
 type SortKey = 'group' | 'campaigns' | 'impressions' | BenchmarkMetric;
 
@@ -115,17 +110,7 @@ function RankingsView() {
 
   const { paged, pagination } = usePagination(rows, DEFAULT_PAGE_SIZE, [sort, dimension]);
 
-  // The best groups on this metric, best first.
   const overall = data?.overall[metric] ?? null;
-  const ranking = useMemo(
-    () =>
-      (data?.groups ?? [])
-        .filter((g) => g.stats[metric] !== null)
-        .map((g) => ({ group: g, stats: g.stats[metric]! }))
-        .sort((a, b) => b.stats.avg - a.stats.avg)
-        .slice(0, TOP_N),
-    [data, metric]
-  );
 
   // Where KLEA is strongest: the industries furthest above the KLEA average
   // (the ICP view), counting only buckets that clear the sample floor.
@@ -145,33 +130,13 @@ function RankingsView() {
   if (isLoading) return <PageSkeleton variant="list" />;
   if (isError || !data) return <ErrorState onRetry={() => refetch()} />;
 
-  const exportRows = () =>
-    exportToXlsx(`benchmarks-${dimension}.xlsx`, rows, [
-      { key: 'displayName', header: t('benchmarks.col.group') },
-      { key: 'campaignCount', header: t('benchmarks.col.campaigns') },
-      { key: 'impressions', header: t('benchmarks.col.impressions') },
-      ...TABLE_METRICS.flatMap((m) => [
-        { key: m, header: t(`metric.${m}.label`), format: (g: BenchmarkGroup) => fmtMetric(m, g.stats[m]?.avg) },
-        {
-          key: `${m}Trend`,
-          header: t('benchmarks.col.trendOf', { metric: t(`metric.${m}.label`) }),
-          format: (g: BenchmarkGroup) => (g.stats[m] ? t(`benchmarks.trend.${g.trends[m].trend}`) : EMPTY_VALUE),
-        },
-      ]),
-    ]);
-
   return (
     <Page>
       <PageHeader
         title={t('benchmarks.title')}
         subtitle={t('benchmarks.subtitle')}
         actions={
-          <>
-            <PeriodPicker allowAll align="end" showYoy={false} filters={period} range={range} onChange={setPeriod} />
-            <Button variant="primary" icon={<Download size={13} />} onClick={exportRows} disabled={rows.length === 0}>
-              {t('common.exportCsv')}
-            </Button>
-          </>
+          <PeriodPicker allowAll align="end" showYoy={false} filters={period} range={range} onChange={setPeriod} />
         }
       />
 
@@ -269,34 +234,6 @@ function RankingsView() {
             </Card>
           )}
 
-          <Card className="mb-5">
-            <SectionTitle hint={t('benchmarks.rankingHint', { days: MIN_BENCHMARK_ACTIVE_DAYS })}>
-              {t('benchmarks.rankingTitle', {
-                count: TOP_N,
-                metric: t(`metric.${metric}.label`),
-                dimension: t(`benchmarks.dimension.${dimension}`),
-              })}
-            </SectionTitle>
-            {ranking.length === 0 ? (
-              <EmptyText className="px-0">{t('benchmarks.notMeasured')}</EmptyText>
-            ) : (
-              <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                {ranking.map(({ group, stats }, i) => (
-                  <RankCard
-                    key={group.key}
-                    rank={i + 1}
-                    group={group}
-                    dimension={dimension}
-                    metric={metric}
-                    avg={stats.avg}
-                    best={ranking[0].stats.avg}
-                    overall={overall}
-                  />
-                ))}
-              </ol>
-            )}
-          </Card>
-
           <Card padded={false}>
             {wide ? (
             <Table>
@@ -349,68 +286,6 @@ function RankingsView() {
         </>
       )}
     </Page>
-  );
-}
-
-/** One ranked group as a card: its place and name, the value, how far it sits
- *  from the KLEA average, and a ring showing how close it is to the top group. */
-function RankCard({
-  rank,
-  group,
-  dimension,
-  metric,
-  avg,
-  best,
-  overall,
-}: {
-  rank: number;
-  group: BenchmarkGroup;
-  dimension: Dimension;
-  metric: BenchmarkMetric;
-  avg: number;
-  best: number;
-  overall: Stats | null;
-}) {
-  const { t } = useI18n();
-  const share = best > 0 ? avg / best : 0;
-  const vsBrame = vsKlea(group.stats[metric], overall);
-  const to = paths.benchmarkGroup(dimension, group.key);
-  return (
-    <li>
-      <Link
-        to={to}
-        className={cn(CARD_LINK, 'flex h-full flex-col p-5')}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400">#{rank}</div>
-            <div className="mt-0.5 line-clamp-2 break-words font-medium leading-snug text-brame-dark dark:text-gray-100" title={group.displayName}>
-              {group.displayName}
-            </div>
-          </div>
-          <RingProgress value={share} size={44} label={t('benchmarks.rank.ring', { pct: Math.round(share * 100) })}>
-            {rank}
-          </RingProgress>
-        </div>
-        <div className="tnum mt-auto pt-3 font-heading text-2xl font-medium tracking-tight text-brame-dark dark:text-white">
-          {fmtMetric(metric, avg)}
-        </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
-          {vsBrame === null ? (
-            <span className="text-gray-500 dark:text-gray-400">{group.lowSample ? <LowSamplePill /> : EMPTY_VALUE}</span>
-          ) : (
-            <span
-              className={cn(
-                'tnum font-medium',
-                vsBrame >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
-              )}
-            >
-              {fmtSignedPct(vsBrame, 0)} <span className="font-normal text-gray-500 dark:text-gray-400">{t('benchmarks.strong.vs')}</span>
-            </span>
-          )}
-        </div>
-      </Link>
-    </li>
   );
 }
 

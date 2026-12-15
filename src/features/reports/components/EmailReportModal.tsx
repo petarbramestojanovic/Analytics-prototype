@@ -119,7 +119,7 @@ function toFormValues(
     granularity: 'total',
     cadence: 'weekly',
     dayOfWeek: 'mon',
-    format: 'email',
+    format: 'pdf',
     enabled: true,
   };
 }
@@ -190,7 +190,7 @@ export function EmailReportModal({
       granularity: z.enum(['total', 'daily']),
       cadence: z.enum(['daily', 'weekly', 'monthly']),
       dayOfWeek: z.enum(WEEKDAYS),
-      format: z.enum(['excel', 'csv', 'pdf', 'email']),
+      format: z.enum(['excel', 'csv', 'pdf']),
       enabled: z.boolean(),
     })
     .refine((v) => v.level !== 'client' || !!fixedCompanyId || !!v.companyId, {
@@ -502,7 +502,6 @@ export function EmailReportModal({
               { value: 'excel', label: t('reports.email.formatExcel') },
               { value: 'csv', label: t('reports.email.formatCsv') },
               { value: 'pdf', label: t('reports.email.formatPdf') },
-              { value: 'email', label: t('reports.email.formatEmailBody') },
             ]}
           />
 

@@ -1,4 +1,5 @@
 import type { Campaign, Person } from '@/types';
+import { uniqueSorted } from '@/lib/collections';
 
 export interface Option {
   value: string;
@@ -25,12 +26,12 @@ export function accountOptions(campaigns: Campaign[], directLabel: string): Opti
 
 /** The distinct Salesforce markets in a campaign list, sorted. */
 export function marketOptions(campaigns: Campaign[]): Option[] {
-  return [...new Set(campaigns.map((c) => c.salesforce.market))].sort().map((m) => ({ value: m, label: m }));
+  return uniqueSorted(campaigns.map((c) => c.salesforce.market)).map((m) => ({ value: m, label: m }));
 }
 
 /** The distinct Salesforce categories in a campaign list, sorted. */
 export function categoryOptions(campaigns: Campaign[]): Option[] {
-  return [...new Set(campaigns.map((c) => c.salesforce.category))].sort().map((m) => ({ value: m, label: m }));
+  return uniqueSorted(campaigns.map((c) => c.salesforce.category)).map((m) => ({ value: m, label: m }));
 }
 
 export interface PersonOption extends Option {

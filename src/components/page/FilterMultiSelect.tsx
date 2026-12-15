@@ -15,6 +15,11 @@ const ROW =
  * ticked, so the selection is never hidden. The list stays open while you
  * tick; the first row ("All …") clears the selection. Nothing picked = no
  * filter, same as FilterSelect's "all".
+ *
+ * Without an `allLabel` there is no "all" row and the last pick can't be
+ * unticked — for a set that may never be empty. `highlight` marks one option
+ * (a base to compare against): its row is tinted, always ticked-looking, and
+ * carries `highlightBadge`.
  */
 export function FilterMultiSelect({
   values,
@@ -22,23 +27,37 @@ export function FilterMultiSelect({
   allLabel,
   options,
   className = 'w-56',
+  contentClassName = 'max-h-72',
+  highlight,
+  highlightBadge,
+  ariaLabel,
 }: {
   values: readonly string[];
   onChange: (values: string[]) => void;
-  /** What the trigger and the clear row read when nothing is picked. */
-  allLabel: string;
+  /** What the trigger and the clear row read when nothing is picked. Omit it
+   *  for a set that is never empty: no clear row, and the last pick stays. */
+  allLabel?: string;
   options: readonly { value: string; label: ReactNode }[];
   className?: string;
+  /** Replaces the default height cap of the list, e.g. `max-h-96`. */
+  contentClassName?: string;
+  /** The option to keep highlighted in the list, e.g. the comparison base. */
+  highlight?: string;
+  highlightBadge?: ReactNode;
+  ariaLabel?: string;
 }) {
   const { t } = useI18n();
   const picked = options.filter((o) => values.includes(o.value));
-  const toggle = (value: string, checked: boolean) =>
-    onChange(checked ? [...values, value] : values.filter((v) => v !== value));
+  const toggle = (value: string, checked: boolean) => {
+    if (checked) onChange([...values, value]);
+    else if (allLabel !== undefined || values.length > 1) onChange(values.filter((v) => v !== value));
+  };
 
   return (
     <div className={className}>
       <DropdownPrimitive.Root>
         <DropdownPrimitive.Trigger
+          aria-label={ariaLabel}
           className={cn(
             'flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 text-base text-brame-dark outline-none focus:border-brame-teal data-[state=open]:border-brame-teal sm:text-sm dark:border-white/15 dark:bg-brame-dark-light dark:text-gray-100 dark:data-[state=open]:border-brame-turquoise',
             focusRing,
@@ -46,7 +65,7 @@ export function FilterMultiSelect({
         >
           <span className="min-w-0 flex-1 truncate text-left">
             {picked.length === 0
-              ? allLabel
+              ? (allLabel ?? '')
               : picked.length === 1
                 ? picked[0].label
                 : t('filter.nSelected', { count: picked.length })}
@@ -58,21 +77,26 @@ export function FilterMultiSelect({
           <DropdownPrimitive.Content
             align="start"
             sideOffset={4}
-            className="z-50 max-h-72 min-w-[var(--radix-dropdown-menu-trigger-width)] max-w-[min(24rem,90vw)] overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-brame-dark-light"
+            className={cn(
+              'z-50 min-w-[var(--radix-dropdown-menu-trigger-width)] max-w-[min(24rem,90vw)] overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-brame-dark-light',
+              contentClassName,
+            )}
           >
-            <DropdownPrimitive.CheckboxItem
-              checked={values.length === 0}
-              onCheckedChange={() => onChange([])}
-              onSelect={(e) => e.preventDefault()}
-              className={cn(ROW, 'font-medium')}
-            >
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center text-brame-teal dark:text-brame-lime">
-                <DropdownPrimitive.ItemIndicator>
-                  <Check size={13} strokeWidth={3} />
-                </DropdownPrimitive.ItemIndicator>
-              </span>
-              <span className="truncate">{allLabel}</span>
-            </DropdownPrimitive.CheckboxItem>
+            {allLabel !== undefined && (
+              <DropdownPrimitive.CheckboxItem
+                checked={values.length === 0}
+                onCheckedChange={() => onChange([])}
+                onSelect={(e) => e.preventDefault()}
+                className={cn(ROW, 'font-medium')}
+              >
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center text-brame-teal dark:text-brame-lime">
+                  <DropdownPrimitive.ItemIndicator>
+                    <Check size={13} strokeWidth={3} />
+                  </DropdownPrimitive.ItemIndicator>
+                </span>
+                <span className="truncate">{allLabel}</span>
+              </DropdownPrimitive.CheckboxItem>
+            )}
 
             {options.map((o) => (
               <DropdownPrimitive.CheckboxItem
@@ -81,7 +105,12 @@ export function FilterMultiSelect({
                 onCheckedChange={(checked) => toggle(o.value, checked === true)}
                 // Keep the list open so several can be ticked in a row.
                 onSelect={(e) => e.preventDefault()}
-                className={ROW}
+                className={cn(
+                  ROW,
+                  o.value === highlight &&
+                    values.includes(o.value) &&
+                    'bg-brame-teal/10 font-medium dark:bg-brame-lime/10',
+                )}
               >
                 {/* Hidden until the row is hovered or keyboard-highlighted; a
                     ticked box always shows. The slot is always reserved so
@@ -97,6 +126,7 @@ export function FilterMultiSelect({
                   </DropdownPrimitive.ItemIndicator>
                 </span>
                 <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                {o.value === highlight && values.includes(o.value) && highlightBadge}
               </DropdownPrimitive.CheckboxItem>
             ))}
           </DropdownPrimitive.Content>

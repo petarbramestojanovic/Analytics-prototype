@@ -3,10 +3,11 @@ import { useSearchParams } from 'react-router-dom';
 import { CheckCheck, InboxIcon } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { matchesQuery } from '@/lib/text';
 import { useSearchParamState } from '@/hooks/useSearchParamState';
 import { Button, Card, Tabs } from '@/components/ui';
 import { EmptyText, PageSkeleton } from '@/components/feedback';
-import { FilterSelect, Page, PageHeader } from '@/components/page';
+import { FilterSelect, Page, PageHeader, SearchInput } from '@/components/page';
 import type { InboxKind } from '@/types';
 import { InboxDetail } from '../components/InboxDetail';
 import { InboxList } from '../components/InboxList';
@@ -29,6 +30,7 @@ export function InboxPage() {
   const [, setParams] = useSearchParams();
   const [viewParam] = useSearchParamState('view', 'inbox');
   const [typeFilter, setTypeFilter] = useSearchParamState('type', 'all');
+  const [query, setQuery] = useSearchParamState('q');
   const [selectedId, setSelectedId] = useSearchParamState('item');
   const view: View = (VIEWS as readonly string[]).includes(viewParam) ? (viewParam as View) : 'inbox';
 
@@ -37,9 +39,10 @@ export function InboxPage() {
       entries.filter(
         (e) =>
           (view === 'archived' ? e.archived : !e.archived && (view === 'inbox' || !e.read)) &&
-          (typeFilter === 'all' || e.kind === typeFilter)
+          (typeFilter === 'all' || e.kind === typeFilter) &&
+          matchesQuery(query, e.title, e.summary, ...e.facts.map((f) => f.value))
       ),
-    [entries, view, typeFilter]
+    [entries, view, typeFilter, query]
   );
   const selected = visible.find((e) => e.id === selectedId) ?? null;
 
@@ -115,6 +118,12 @@ export function InboxPage() {
         <div className="grid h-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(24rem,28rem)_minmax(0,1fr)]">
           <div className={`flex min-h-0 flex-col border-gray-200 dark:border-white/10 lg:border-r ${selected ? 'hidden lg:flex' : 'flex'}`}>
             <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 p-3 dark:border-white/10">
+              <SearchInput
+                className="basis-full"
+                value={query}
+                onChange={setQuery}
+                placeholder={t('inbox.search')}
+              />
               <Tabs
                 size="sm"
                 className="shrink-0"
@@ -140,7 +149,9 @@ export function InboxPage() {
               {visible.length === 0 ? (
                 <EmptyText className="py-16">
                   <InboxIcon size={28} className="mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                  {t(view === 'archived' ? 'inbox.emptyArchived' : 'inbox.empty')}
+                  {query.trim()
+                    ? t('inbox.emptySearch', { query: query.trim() })
+                    : t(view === 'archived' ? 'inbox.emptyArchived' : 'inbox.empty')}
                 </EmptyText>
               ) : (
                 <InboxList entries={visible} selectedId={selectedId || null} onSelect={select} />

@@ -11,7 +11,7 @@ import { CampaignSortHeader } from './CampaignSortHeader';
 import { CampaignNameCell } from '../../components/CampaignNameCell';
 import { DeliveryBar } from '../../components/DeliveryBar';
 import { MetricValueCell, type CellMetric } from '../../components/MetricValueCell';
-import { deliveryPacing } from '../../lib/delivery';
+import { deliveryPacing, deliverySortValue } from '../../lib/delivery';
 import { deviceSplit } from '../../lib/devices';
 import { engagementCount, primarySeries } from '../../lib/sources';
 import { DateCell, DeviceSplitCell } from './cells';
@@ -103,7 +103,6 @@ export function useCampaignColumns(showInternal: boolean): ColumnDef<Campaign>[]
         size: 80,
         accessorFn: (c) => c.salesforce.market,
         header: t('campaigns.col.country'),
-        enableSorting: false,
         cell: ({ row }) => <Pill tone="teal">{row.original.salesforce.market}</Pill>,
       },
       {
@@ -123,8 +122,6 @@ export function useCampaignColumns(showInternal: boolean): ColumnDef<Campaign>[]
       ...METRIC_COLUMNS.map(({ id, metric, size }): ColumnDef<Campaign> => ({
         id,
         size,
-        // Only the columns that identify a campaign sort; the numbers don't.
-        enableSorting: false,
         accessorFn: (c) => sortValue(c, metric),
         header: t(HEADER_KEY[id] ?? `metric.${metric}.label`),
         cell: ({ row }) => <MetricValueCell campaign={row.original} metric={metric} />,
@@ -132,9 +129,12 @@ export function useCampaignColumns(showInternal: boolean): ColumnDef<Campaign>[]
       {
         id: 'delivery',
         size: 130,
-        accessorFn: (c) => deliveryPacing(c) ?? -1,
+        // Sorts by how far behind, not by the raw percentage: Behind first, then
+        // Slightly behind, then On track (furthest-behind first within each).
+        accessorFn: deliverySortValue,
+        // First click lists the campaigns that need attention first.
+        sortDescFirst: false,
         header: t('campaigns.col.delivery'),
-        enableSorting: false,
         cell: ({ row }) => (
           <DeliveryBar
             pacing={deliveryPacing(row.original)}
@@ -148,7 +148,6 @@ export function useCampaignColumns(showInternal: boolean): ColumnDef<Campaign>[]
         id: 'deviceSplit',
         size: 80,
         accessorFn: (c) => deviceSplit(c)?.desktop ?? -1,
-        enableSorting: false,
         header: () => (
           <span className="inline-flex items-center gap-1" title={t('campaigns.col.deviceSplit')}>
             <Monitor size={13} />

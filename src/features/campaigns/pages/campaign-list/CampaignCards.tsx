@@ -128,6 +128,14 @@ const SORT_FIELDS = [
   { id: 'endDate', label: 'campaigns.col.endDate' },
   { id: 'company', label: 'campaigns.col.company' },
   { id: 'account', label: 'campaigns.col.account' },
+  { id: 'country', label: 'campaigns.col.country' },
+  { id: 'impressions', label: 'campaigns.col.impressions' },
+  { id: 'engagements', label: 'campaigns.col.engagements' },
+  { id: 'engagement', label: 'campaigns.col.engagementRate' },
+  { id: 'clicks', label: 'campaigns.col.clicks' },
+  { id: 'ctr', label: 'metric.ctr.label' },
+  { id: 'viewability', label: 'metric.viewability.label' },
+  { id: 'delivery', label: 'campaigns.col.delivery' },
 ];
 
 export function CampaignSortBar({ table }: { table: Table<Campaign> }) {

@@ -9,7 +9,7 @@ export function NotFoundPage() {
     <NotFoundState
       title={t('notFound.title')}
       body={t('notFound.body')}
-      backTo={paths.overview}
+      backTo={paths.campaigns}
       backLabel={t('notFound.back')}
     />
   );

@@ -23,6 +23,12 @@ describe('device split', () => {
     expect(mobile.viewability).toBeCloseTo((600 * 0.8 + 100 * 0.7) / 700);
   });
 
+  it("splits the shown source's impressions, so the chart adds up to the headline number", () => {
+    const [mobile, desktop] = deviceBuckets(campaign, 500);
+    expect(mobile.impressions).toBe(350);
+    expect(desktop.impressions).toBe(150);
+  });
+
   it('has no split without delivery', () => {
     expect(deviceSplit({ devices: [] } as unknown as Campaign)).toBeNull();
   });

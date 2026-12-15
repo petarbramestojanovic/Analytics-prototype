@@ -119,8 +119,8 @@ export function SourceView({
 
   // The headline numbers, one widget each, in the order they are read:
   // delivered, engagement rate, engagements, clicks, CTR, viewability. A widget
-  // appears only where the source measures it (never a made-up zero). A
-  // campaign that tracks conversions gets that one last.
+  // appears only where the source measures it (never a made-up zero).
+  // Conversions are not shown as a widget for now.
   // (On a Mobile/Desktop tab engagement is not measured — see scaleSeriesForDevice.)
   const rateWidget = (metric: 'engagementRate' | 'ctr' | 'viewability') =>
     valueOf(metric) !== undefined
@@ -134,7 +134,6 @@ export function SourceView({
       help: help('impressions'),
       value: fmtMetric('impressions', totals.impressions),
       icon: <MetricIcon metric="impressions" />,
-      emphasis: true,
     },
     ...rateWidget('engagementRate'),
     ...(engagements != null
@@ -161,19 +160,6 @@ export function SourceView({
       : []),
     ...rateWidget('ctr'),
     ...rateWidget('viewability'),
-    ...(campaign.salesforce.conversionTracking &&
-    has('conversions') &&
-    totals.conversions !== undefined
-      ? [
-          {
-            key: 'conversions',
-            label: label('conversions'),
-            help: help('conversions'),
-            value: fmtMetric('conversions', totals.conversions),
-            icon: <MetricIcon metric="conversions" />,
-          },
-        ]
-      : []),
   ];
 
   return (
@@ -259,7 +245,7 @@ export function SourceView({
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <DevicesCard campaign={campaign} />
+        <DevicesCard campaign={campaign} impressions={series.totals.impressions} />
         <CreativesCard
           campaign={campaign}
           showEngagement={measuresEngagement}

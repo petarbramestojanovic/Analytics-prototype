@@ -8,7 +8,7 @@ const STATUS_TONE: Record<CampaignStatus, PillTone> = {
   archived: 'neutral',
 };
 
-export function CampaignStatusPill({ status }: { status: CampaignStatus }) {
+export function CampaignStatusPill({ status, className }: { status: CampaignStatus; className?: string }) {
   const { t } = useI18n();
-  return <Pill tone={STATUS_TONE[status]}>{t(`status.${status}`)}</Pill>;
+  return <Pill tone={STATUS_TONE[status]} className={className}>{t(`status.${status}`)}</Pill>;
 }

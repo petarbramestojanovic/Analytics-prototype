@@ -18,7 +18,7 @@ export function App() {
           ))}
 
           <Route element={<AppLayout />}>
-            <Route index element={<Navigate to={paths.overview} replace />} />
+            <Route index element={<Navigate to={paths.campaigns} replace />} />
             {appRoutes.map(({ path, Page, access }) => (
               <Route
                 key={path}

@@ -24,7 +24,7 @@ export function SignupPage() {
     e.preventDefault();
     if (!passwords.validate()) return;
     // Prototype: no account is actually created — move straight into the app.
-    navigate(paths.overview);
+    navigate(paths.campaigns);
   };
 
   return (

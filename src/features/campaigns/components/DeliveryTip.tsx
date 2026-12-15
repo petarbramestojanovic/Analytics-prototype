@@ -4,7 +4,7 @@ import { fmtPct } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { FloatingTip, TipRow, TipText, TipTitle } from '@/components/ui';
 import type { DeliveryHealth } from '@/types';
-import { DELIVERY_HEALTH_BAR_CLASS } from '../lib/delivery';
+import { DELIVERY_HEALTH_BAR_CLASS, effectiveHealth } from '../lib/delivery';
 
 /** The hover card behind every delivery bar: the pace status (the colour,
  *  spelled out — colour alone isn't accessible) and the two numbers it was
@@ -25,6 +25,7 @@ export function DeliveryTip({
   className?: string;
 }) {
   const { t } = useI18n();
+  health = effectiveHealth(health, pacing, expectedPacing);
   return (
     <FloatingTip
       side={side}

@@ -95,12 +95,12 @@ export function CtaCard({ campaign }: { campaign: Campaign }) {
   );
 }
 
-export function DevicesCard({ campaign }: { campaign: Campaign }) {
+export function DevicesCard({ campaign, impressions }: { campaign: Campaign; impressions?: number }) {
   const { t } = useI18n();
   const { axis, grid, cursorFill, tooltipStyle, animate, colors } = useAxisStyle();
   // Two buckets, same as the Total/Mobile/Desktop tabs above: Tablet is part
   // of Mobile, and isn't reported separately.
-  const buckets = deviceBuckets(campaign);
+  const buckets = deviceBuckets(campaign, impressions);
   return (
     <Card>
       <SectionTitle hint={t('detail.devicesHint')}>{t('detail.devicesTitle')}</SectionTitle>

@@ -30,11 +30,18 @@ export interface DeviceBucket {
 }
 
 /** The two device buckets the UI shows — Mobile (smartphone + tablet) and
- *  Desktop — with rates weighted by impressions. */
-export function deviceBuckets(campaign: Campaign): DeviceBucket[] {
+ *  Desktop — with rates weighted by impressions. Pass the impressions the page
+ *  is showing (the source's total) and each bucket is its share of that, so the
+ *  chart adds up to the headline number and to the Mobile/Desktop tabs, which
+ *  split the same total the same way. Without it, the device rows' own counts. */
+export function deviceBuckets(campaign: Campaign, totalImpressions?: number): DeviceBucket[] {
+  const split = deviceSplit(campaign);
   const make = (device: 'Mobile' | 'Desktop', rows: Campaign['devices']): DeviceBucket => ({
     device,
-    impressions: rows.reduce((sum, d) => sum + d.impressions, 0),
+    impressions:
+      totalImpressions != null && split
+        ? Math.round(totalImpressions * (device === 'Mobile' ? split.mobile : split.desktop))
+        : rows.reduce((sum, d) => sum + d.impressions, 0),
     viewability: weightedDeviceRate(rows, 'viewability'),
   });
   return [make('Mobile', campaign.devices.filter(isMobileRow)), make('Desktop', campaign.devices.filter((d) => !isMobileRow(d)))];

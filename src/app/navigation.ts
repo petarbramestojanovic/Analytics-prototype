@@ -6,7 +6,6 @@ import {
   Cable,
   FolderKanban,
   KeyRound,
-  LayoutDashboard,
   Send,
   Settings2,
   Users,
@@ -46,7 +45,7 @@ export const NAV_SECTIONS: NavSectionConfig[] = [
     labelKey: 'nav.sectionReporting',
     access: 'everyone',
     items: [
-      { to: paths.overview, labelKey: 'nav.overview', icon: LayoutDashboard },
+      // Overview is parked (see app/routes.tsx): { to: paths.overview, labelKey: 'nav.overview', icon: LayoutDashboard },
       { to: paths.campaigns, labelKey: 'nav.campaigns', icon: FolderKanban },
       { to: paths.benchmarks(), labelKey: 'nav.benchmarks', icon: BarChart3, access: 'internal' },
       { to: paths.reports, labelKey: 'nav.reports', icon: Send },

@@ -54,6 +54,7 @@ export function PeriodPicker({
   allowAll = false,
   showYoy = true,
   align,
+  years,
 }: {
   filters: PeriodFilterState;
   /** The resolved bounds of the selected period (a stand-in while 'all'). */
@@ -65,6 +66,8 @@ export function PeriodPicker({
   showYoy?: boolean;
   /** Which edge of the button the panel lines up with — `end` for a button at the right of the page. */
   align?: 'start' | 'end';
+  /** Offer whole calendar years (newest first) as one-click periods. */
+  years?: readonly number[];
 }) {
   const { t } = useI18n();
   const { fmtDateRange } = useFormatters();
@@ -141,6 +144,32 @@ export function PeriodPicker({
               ))}
             </div>
           </div>
+
+          {years && years.length > 0 && (
+            <div>
+              <div className={sectionTitle}>{t('overview.range.yearTitle')}</div>
+              <div className="flex flex-wrap gap-2">
+                {years.map((y) => {
+                  const from = `${y}-01-01`;
+                  // The running year ends today — the data stops there.
+                  const to = `${y}-12-31` < TODAY_ISO ? `${y}-12-31` : TODAY_ISO;
+                  return (
+                    <button
+                      key={y}
+                      type="button"
+                      className={chip(preset === 'custom' && range.start === from && range.end === to)}
+                      onClick={() => {
+                        onChange({ range: 'custom', from, to });
+                        close();
+                      }}
+                    >
+                      {y}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div>
             <div className={sectionTitle}>{t('overview.range.seasonTitle')}</div>

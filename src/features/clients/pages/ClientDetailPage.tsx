@@ -7,7 +7,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { Pill } from '@/components/ui';
 import { ErrorState, PageSkeleton } from '@/components/feedback';
 import { NotFoundState, Page, PageHeader } from '@/components/page';
-import { SummaryTile } from '@/components/display';
+import { IndustryPill, SummaryTile } from '@/components/display';
 import { TODAY } from '@/lib/clock';
 import { ContextComparison } from '@/features/benchmarks';
 import { buildPortfolioSummary, ChartCard, computePortfolioAlerts, PortfolioSummaryTiles, useCampaigns } from '@/features/campaigns';
@@ -81,7 +81,7 @@ export function ClientDetailPage() {
         title={company.name}
         badges={
           <>
-            <Pill tone="purple">{company.industry}</Pill>
+            <IndustryPill industry={company.industry} />
             <Pill tone="teal" icon={<ShieldCheck size={10} />}>
               {t('companies.isolatedTenant')}
             </Pill>

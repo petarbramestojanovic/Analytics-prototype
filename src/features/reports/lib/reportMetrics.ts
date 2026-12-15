@@ -47,6 +47,5 @@ export function reportMetrics(report: EmailReport): ReportMetric[] {
 export function reportFormatLabel(t: TranslateFn, format: EmailReport['format']): string {
   if (format === 'excel') return t('reports.email.formatExcel');
   if (format === 'csv') return t('reports.email.formatCsv');
-  if (format === 'pdf') return t('reports.email.formatPdf');
-  return t('reports.email.formatEmailBody');
+  return t('reports.email.formatPdf');
 }

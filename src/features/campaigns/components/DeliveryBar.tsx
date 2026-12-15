@@ -2,7 +2,7 @@ import { EMPTY_VALUE, fmtPct } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { ProgressBar } from '@/components/ui';
 import type { DeliveryHealth } from '@/types';
-import { DELIVERY_HEALTH_BAR_CLASS } from '../lib/delivery';
+import { DELIVERY_HEALTH_BAR_CLASS, effectiveHealth } from '../lib/delivery';
 import { DeliveryTip } from './DeliveryTip';
 
 /** Delivered-vs-booked as a bar, with or without the percentage next to it.
@@ -26,6 +26,7 @@ export function DeliveryBar({
   className?: string;
 }) {
   if (pacing == null) return showValue ? <span>{EMPTY_VALUE}</span> : null;
+  health = effectiveHealth(health, pacing, expectedPacing);
 
   const bar = (
     <ProgressBar

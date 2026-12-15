@@ -3,11 +3,12 @@ import { BarChart3 } from 'lucide-react';
 import { STORAGE_KEYS } from '@/config/storageKeys';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useListFilters } from '@/hooks/useListFilters';
-import { ALL, parseSelection, serializeSelection } from '@/lib/selection';
+import { ALL, parseSelection } from '@/lib/selection';
 import { useI18n } from '@/i18n';
+import { TODAY_ISO } from '@/lib/clock';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Tabs } from '@/components/ui';
-import { FilterMultiSelect, PeriodPicker } from '@/components/page';
+import { FilterSelect, PeriodPicker, ToolbarResetButton } from '@/components/page';
 import { EmptyState, ErrorState, PageSkeleton } from '@/components/feedback';
 import { Page, PageHeader } from '@/components/page';
 import { useBenchmarkCreatives, useBenchmarkPool } from '@/api/hooks/useBenchmarks';
@@ -76,6 +77,16 @@ export function BenchmarkPoolView({ view }: { view: PoolView }) {
 function MechanicsPage() {
   const { t } = useI18n();
   const { filters, setFilter, range, scope } = useBenchmarkPeriod();
+  const { data: creatives } = useBenchmarkCreatives();
+  // Every calendar year the creatives ran in up to now, newest first, for one-click years.
+  const years = useMemo(() => {
+    const ys = new Set<number>();
+    const thisYear = Number(TODAY_ISO.slice(0, 4));
+    for (const c of creatives ?? []) {
+      for (let y = Number(c.flightStart.slice(0, 4)); y <= Math.min(Number(c.flightEnd.slice(0, 4)), thisYear); y++) ys.add(y);
+    }
+    return [...ys].sort((a, b) => b - a);
+  }, [creatives]);
   return (
     <Page>
       <PageHeader
@@ -83,6 +94,7 @@ function MechanicsPage() {
         subtitle={t('benchmarks.subtitle.mechanics')}
         actions={
           <PeriodPicker
+            years={years}
             allowAll
             align="end"
             showYoy={false}
@@ -185,8 +197,8 @@ function CompareBody() {
     account: filters.account,
   };
   const pickCampaign = (id: string) => setFilter({ campaign: id });
-  const setCut = (dim: SliceDim, values: string[]) =>
-    setFilter({ [dim]: serializeSelection(values) });
+  // One bucket per cut: a column is one combination (Automotive × DE), never a mix.
+  const setCut = (dim: SliceDim, value: string) => setFilter({ [dim]: value });
   const switchKind = (to: SubjectKind) => {
     // A first visit to Segment starts from the client with the most campaigns,
     // so there is a real sample to show; clear it to compare against all of KLEA.
@@ -233,15 +245,20 @@ function CompareBody() {
       ) : (
         <>
           {SLICE_DIMS.map((dim) => (
-            <FilterMultiSelect
+            <FilterSelect
               key={dim}
               className="w-48"
-              values={parseSelection(filters[dim])}
+              value={parseSelection(filters[dim])[0] ?? ALL}
               onChange={(v) => setCut(dim, v)}
               allLabel={t(`cmp.segment.any.${dim}`)}
               options={cutOptions(dim)}
             />
           ))}
+          <ToolbarResetButton
+            active={cuts.length > 0}
+            onReset={() => setFilter({ industry: ALL, market: ALL, client: ALL, account: ALL })}
+            label={t('cmp.segment.reset')}
+          />
           <span className="text-xs text-gray-500 dark:text-gray-400">
             {subject
               ? t('cmp.matrix.sampleValue', { n: subject.campaigns.length })
