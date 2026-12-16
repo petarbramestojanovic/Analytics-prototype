@@ -155,8 +155,8 @@ function buildSeries(o: SeriesOpts): SourceSeries {
 
 /** Stand-ins for what sales briefs in Salesforce: the main goal, the
  *  guaranteed floor and the budget (the last two are Klea-internal). The goal
- *  is always a metric the campaign's primary source can measure (mostly engagement; viewability is not
- *  used as a main goal for now); one campaign is
+ *  is always a metric the campaign's primary source can measure (ATK campaigns
+ *  are briefed on viewability, the rest mostly on engagement); one campaign is
  *  left un-briefed to exercise the empty state. Targets sit near the seeded
  *  actuals so the portfolio shows a mix of on-target and behind. Replace with
  *  the Salesforce fields once the API provides them. */
@@ -167,8 +167,8 @@ function briefFor(
     return { primaryKpi: null, performanceGuarantee: null, totalBudget: null };
   const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d;
   let primaryKpi: PrimaryKpi;
-  // Viewability is not offered as a main goal for now.
-  if (s.primarySource === 'custom' && s.seed % 2 === 1)
+  if (s.primarySource === 'atk') primaryKpi = { metric: 'viewability', target: 0.8 };
+  else if (s.primarySource === 'custom' && s.seed % 2 === 1)
     primaryKpi = { metric: 'completionRate', target: 0.45 };
   else
     primaryKpi = {
