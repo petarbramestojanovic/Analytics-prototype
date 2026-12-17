@@ -47,7 +47,7 @@ export const NAV_SECTIONS: NavSectionConfig[] = [
     items: [
       // Overview is parked (see app/routes.tsx): { to: paths.overview, labelKey: 'nav.overview', icon: LayoutDashboard },
       { to: paths.campaigns, labelKey: 'nav.campaigns', icon: FolderKanban },
-      { to: paths.benchmarks(), labelKey: 'nav.benchmarks', icon: BarChart3, access: 'internal' },
+      { to: paths.benchmarks(), labelKey: 'nav.benchmarks', icon: BarChart3, access: 'benchmarks' },
       { to: paths.reports, labelKey: 'nav.reports', icon: Send },
     ],
   },

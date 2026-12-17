@@ -2,17 +2,18 @@ import { useMemo, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
 import { Unplug } from 'lucide-react';
 import { useFormatters, useI18n } from '@/i18n';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { fmtCompact, fmtMetric } from '@/lib/format';
 import { tooltipInt, useAxisStyle } from '@/components/charts';
 import { Callout, Card, Pill } from '@/components/ui';
 import { EmptyState, EmptyText } from '@/components/feedback';
 import { FieldLabel } from '@/components/form';
 import { FilterSelect, SectionTitle } from '@/components/page';
-import { Table, TableEmptyRow, Td, Th } from '@/components/table';
+import { SortableTh, Table, TableEmptyRow, Td } from '@/components/table';
 import { DeltaValue } from '@/components/display';
 import { useAlertThresholds } from '@/features/alerts';
 import type { Campaign, SourceKey } from '@/types';
-import { compareSources } from '../../lib/divergence';
+import { compareSources, type DivergenceRow } from '../../lib/divergence';
 import { connectedSources, sourceMeta } from '../../lib/sources';
 
 /**
@@ -74,35 +75,7 @@ export function CompareView({ campaign }: { campaign: Campaign }) {
               </Callout>
             )}
 
-            <Table>
-              <thead>
-                <tr>
-                  <Th>{t('detail.col.metric')}</Th>
-                  <Th align="right">{lMeta.label}</Th>
-                  <Th align="right">{rMeta.label}</Th>
-                  <Th align="right">{t('detail.col.difference')}</Th>
-                  <Th>{t('detail.col.read')}</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.metric}>
-                    <Td className="font-medium">{t(`metric.${row.metric}.label`)}</Td>
-                    <Td align="right">{fmtMetric(row.metric, row.baselineValue)}</Td>
-                    <Td align="right">{fmtMetric(row.metric, row.checkValue)}</Td>
-                    <Td align="right">
-                      <DeltaValue delta={row.delta} severity={row.read} />
-                    </Td>
-                    <Td>
-                      <Pill tone={row.tone}>{t(`detail.read.${row.read}`)}</Pill>
-                    </Td>
-                  </tr>
-                ))}
-                {rows.length === 0 && (
-                  <TableEmptyRow colSpan={5}>{t('detail.noSharedMetrics', { a: lMeta.label, b: rMeta.label })}</TableEmptyRow>
-                )}
-              </tbody>
-            </Table>
+            <CompareTable rows={rows} baselineLabel={lMeta.label} checkLabel={rMeta.label} />
 
             <p className="mt-3 text-xs text-gray-400 dark:text-gray-500">
               {t('detail.sharedMetricsFootnote', { count: rows.length })}
@@ -113,6 +86,61 @@ export function CompareView({ campaign }: { campaign: Campaign }) {
 
       {left !== right && <DailyOverlayCard campaign={campaign} left={left} right={right} />}
     </div>
+  );
+}
+
+type SortCol = 'metric' | 'baseline' | 'check' | 'difference' | 'read';
+
+const READ_RANK: Record<DivergenceRow['read'], number> = { inLine: 0, watch: 1, investigate: 2 };
+
+/** The metric-by-metric table of the two picked sources. */
+function CompareTable({
+  rows,
+  baselineLabel,
+  checkLabel,
+}: {
+  rows: DivergenceRow[];
+  baselineLabel: string;
+  checkLabel: string;
+}) {
+  const { t } = useI18n();
+  const { sorted, sort, onToggle } = useSortedRows<DivergenceRow, SortCol>(rows, {
+    metric: (r) => t(`metric.${r.metric}.label`),
+    baseline: (r) => r.baselineValue,
+    check: (r) => r.checkValue,
+    difference: (r) => r.delta,
+    read: (r) => READ_RANK[r.read],
+  });
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <SortableTh col="metric" sort={sort} onToggle={onToggle}>{t('detail.col.metric')}</SortableTh>
+          <SortableTh col="baseline" align="right" sort={sort} onToggle={onToggle}>{baselineLabel}</SortableTh>
+          <SortableTh col="check" align="right" sort={sort} onToggle={onToggle}>{checkLabel}</SortableTh>
+          <SortableTh col="difference" align="right" sort={sort} onToggle={onToggle}>{t('detail.col.difference')}</SortableTh>
+          <SortableTh col="read" sort={sort} onToggle={onToggle}>{t('detail.col.read')}</SortableTh>
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((row) => (
+          <tr key={row.metric}>
+            <Td className="font-medium">{t(`metric.${row.metric}.label`)}</Td>
+            <Td align="right">{fmtMetric(row.metric, row.baselineValue)}</Td>
+            <Td align="right">{fmtMetric(row.metric, row.checkValue)}</Td>
+            <Td align="right">
+              <DeltaValue delta={row.delta} severity={row.read} />
+            </Td>
+            <Td>
+              <Pill tone={row.tone}>{t(`detail.read.${row.read}`)}</Pill>
+            </Td>
+          </tr>
+        ))}
+        {rows.length === 0 && (
+          <TableEmptyRow colSpan={5}>{t('detail.noSharedMetrics', { a: baselineLabel, b: checkLabel })}</TableEmptyRow>
+        )}
+      </tbody>
+    </Table>
   );
 }
 

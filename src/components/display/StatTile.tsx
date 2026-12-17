@@ -80,6 +80,7 @@ export function SummaryTile({
 /** Columns per tile count. A last tile that would sit alone (or short of a
  *  full row) stretches across the gap, so a row never ends half empty. */
 const GRID_COLUMNS = {
+  3: 'grid-cols-2 md:grid-cols-3',
   4: 'grid-cols-2 lg:grid-cols-4',
   5: 'grid-cols-2 md:grid-cols-3 xl:grid-cols-5 md:max-xl:[&>*:last-child:nth-child(3n+2)]:col-span-2',
   6: 'grid-cols-2 md:grid-cols-3 xl:grid-cols-6',

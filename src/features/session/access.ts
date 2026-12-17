@@ -9,14 +9,16 @@ import type { Session } from './sessionContext';
  *   everyone  — any signed-in seat
  *   seatAdmin — a seat's own admin (manage members / API keys of that seat)
  *   internal  — Admin and Klea seats: every tenant's data, read-only
+ *   benchmarks — internal seats, plus account (agency) seats, who benchmark
+ *               only their own booked clients and campaigns
  *   admin     — the Admin seat: Klea-operational configuration screens
  *
  * The RFC's RLS model would reject these reads/writes at the database for any
  * other seat, so the client app refuses the routes too — not just the links.
  */
-export type Access = 'everyone' | 'seatAdmin' | 'internal' | 'admin';
+export type Access = 'everyone' | 'seatAdmin' | 'internal' | 'benchmarks' | 'admin';
 
-export function hasAccess(session: Pick<Session, 'canManageSeat' | 'isInternal' | 'isAdmin'>, access: Access): boolean {
+export function hasAccess(session: Pick<Session, 'canManageSeat' | 'isInternal' | 'isAdmin' | 'seatCategory'>, access: Access): boolean {
   switch (access) {
     case 'everyone':
       return true;
@@ -24,6 +26,8 @@ export function hasAccess(session: Pick<Session, 'canManageSeat' | 'isInternal' 
       return session.canManageSeat;
     case 'internal':
       return session.isInternal;
+    case 'benchmarks':
+      return session.isInternal || session.seatCategory === 'account';
     case 'admin':
       return session.isAdmin;
   }

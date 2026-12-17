@@ -18,13 +18,13 @@ import type { BenchmarkCampaign } from '@/types';
 import {
   BENCHMARK_METRICS,
   MIN_COMPARE_SAMPLE,
-  SLICE_DIMS,
   rankBuckets,
   sliceStats,
   type BenchmarkMetric,
   type BenchmarkScope,
   type SliceDim,
 } from '../lib/benchmarks';
+import { useSliceDims } from '../hooks/useSliceDims';
 import { bucketName, dimLabel } from '../lib/compareLabels';
 import { MAX_COMPARE_CHARTS, type CompareChart } from '../lib/compareViews';
 
@@ -105,6 +105,7 @@ function BucketChart({
 }) {
   const { t } = useI18n();
   const [showAll, setShowAll] = useState(false);
+  const dims = useSliceDims();
   const { metric, by } = chart;
   const ranked = useMemo(
     () => rankBuckets(pool, TODAY, by, metric, scope),
@@ -137,7 +138,7 @@ function BucketChart({
             className="min-w-0"
             value={by}
             onChange={(d) => onChange({ ...chart, by: d as SliceDim })}
-            options={SLICE_DIMS.map((d) => ({ value: d, label: dimLabel(t, d) }))}
+            options={dims.map((d) => ({ value: d, label: dimLabel(t, d) }))}
           />
         </div>
         <DeleteButton field label={t('cmp.charts.remove')} onClick={onRemove} />
@@ -242,10 +243,16 @@ export function CompareCharts({
   expandable?: boolean;
 }) {
   const { t } = useI18n();
-  const full = charts.length >= MAX_COMPARE_CHARTS;
+  const dims = useSliceDims();
+  // A chart by a cut this seat can't use (an agency's "by account", from the
+  // default set or an older saved state) is kept but not drawn.
+  const shown = charts.filter((c) => dims.includes(c.by));
+  const hidden = charts.filter((c) => !dims.includes(c.by));
+  const full = shown.length >= MAX_COMPARE_CHARTS;
+  const update = (next: CompareChart[]) => onChange([...next, ...hidden]);
 
   const add = () =>
-    onChange([...charts, { id: `c-${Date.now().toString(36)}`, metric: 'ctr', by: 'industry' }]);
+    update([...shown, { id: `c-${Date.now().toString(36)}`, metric: 'ctr', by: 'industry' }]);
 
   return (
     <Card>
@@ -256,15 +263,15 @@ export function CompareCharts({
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {charts.map((chart) => (
+        {shown.map((chart) => (
           <BucketChart
             key={chart.id}
             pool={pool}
             scope={scope}
             chart={chart}
             expandable={expandable}
-            onChange={(next) => onChange(charts.map((c) => (c.id === chart.id ? next : c)))}
-            onRemove={() => onChange(charts.filter((c) => c.id !== chart.id))}
+            onChange={(next) => update(shown.map((c) => (c.id === chart.id ? next : c)))}
+            onRemove={() => update(shown.filter((c) => c.id !== chart.id))}
           />
         ))}
         {!full && <AddChartSlot onAdd={add} />}

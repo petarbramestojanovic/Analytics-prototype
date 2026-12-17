@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, PageSkeleton } from '@/components/feedback';
 import { Page, PageHeader } from '@/components/page';
 import { useBenchmarkCreatives, useBenchmarkPool } from '@/api/hooks/useBenchmarks';
 import { useBenchmarkPeriod } from '../hooks/useBenchmarkPeriod';
+import { useSliceDims } from '../hooks/useSliceDims';
 import { BenchmarkViewTabs } from '../components/BenchmarkViewTabs';
 import { CampaignAutocomplete } from '../components/CampaignAutocomplete';
 import { CompareCharts } from '../components/CompareCharts';
@@ -24,7 +25,6 @@ import type { BenchmarkCampaign } from '@/types';
 import type { DateRange } from '@/lib/dateRange';
 import type { BenchmarkView } from '../lib/benchmarkView';
 import {
-  SLICE_DIMS,
   sliceKey,
   type BenchmarkScope,
   sliceLabel,
@@ -144,7 +144,8 @@ function CompareBody() {
   );
 
   const kind = parseSubjectKind(filters.kind);
-  const cuts: SlicePart[] = SLICE_DIMS.flatMap((dim) =>
+  const sliceDims = useSliceDims();
+  const cuts: SlicePart[] = sliceDims.flatMap((dim) =>
     filters[dim] === ALL ? [] : [{ dim, value: filters[dim] }],
   );
 
@@ -244,7 +245,7 @@ function CompareBody() {
         />
       ) : (
         <>
-          {SLICE_DIMS.map((dim) => (
+          {sliceDims.map((dim) => (
             <FilterSelect
               key={dim}
               className="w-48"

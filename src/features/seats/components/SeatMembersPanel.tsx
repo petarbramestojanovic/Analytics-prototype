@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Mail, ShieldCheck, ShieldOff, Trash2, UserPlus } from 'lucide-react';
 import { useFormatters, useI18n } from '@/i18n';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { Button, Card, CardHeader, DropdownMenuItem } from '@/components/ui';
 import { ConfirmDialog, TableSkeleton } from '@/components/feedback';
-import { RowActionsMenu, Table, TableEmptyRow, TableScroll, Td, Th } from '@/components/table';
+import { RowActionsMenu, SortableTh, Table, TableEmptyRow, TableScroll, Td, Th } from '@/components/table';
 import type { Seat, SeatMember } from '@/types';
 import {
   useAcceptInvite,
@@ -14,6 +15,10 @@ import {
 } from '@/api/hooks/useSeats';
 import { InviteUserModal } from './InviteUserModal';
 import { InviteStatusPill, SeatCategoryPill, SeatRolePill } from './SeatPills';
+
+const EMPTY_MEMBERS: SeatMember[] = [];
+
+type SortCol = 'user' | 'role' | 'status' | 'lastSeen';
 
 /**
  * One seat's own member table — invite, promote/demote, resend/accept invite,
@@ -27,6 +32,12 @@ export function SeatMembersPanel({ seat, canManage }: { seat: Seat; canManage: b
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<SeatMember | null>(null);
   const removeMember = useRemoveSeatMember();
+  const { sorted, sort, onToggle } = useSortedRows<SeatMember, SortCol>(members ?? EMPTY_MEMBERS, {
+    user: (m) => m.name,
+    role: (m) => m.role,
+    status: (m) => m.status,
+    lastSeen: (m) => (m.lastSeenAt ? Date.parse(m.lastSeenAt) : null),
+  });
 
   return (
     <Card padded={false}>
@@ -51,15 +62,17 @@ export function SeatMembersPanel({ seat, canManage }: { seat: Seat; canManage: b
         <Table className="p-5">
           <thead>
             <tr>
-              <Th>{t('companies.col.user')}</Th>
-              <Th>{t('companies.col.role')}</Th>
-              <Th>{t('seats.col.status')}</Th>
-              <Th align="right">{t('companies.col.lastSeen')}</Th>
+              <SortableTh col="user" sort={sort} onToggle={onToggle}>{t('companies.col.user')}</SortableTh>
+              <SortableTh col="role" sort={sort} onToggle={onToggle}>{t('companies.col.role')}</SortableTh>
+              <SortableTh col="status" sort={sort} onToggle={onToggle}>{t('seats.col.status')}</SortableTh>
+              <SortableTh col="lastSeen" align="right" sort={sort} onToggle={onToggle}>
+                {t('companies.col.lastSeen')}
+              </SortableTh>
               {canManage && <Th />}
             </tr>
           </thead>
           <tbody>
-            {members?.map((m) => (
+            {sorted.map((m) => (
               <tr key={m.id}>
                 <Td>
                   <div className="font-medium text-brame-dark dark:text-gray-100">{m.name}</div>

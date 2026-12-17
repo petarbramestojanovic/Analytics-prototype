@@ -62,12 +62,12 @@ export const appRoutes: AppRoute[] = [
   { path: paths.apiAccess, Page: page(() => import('@/features/api-access/pages/ApiAccessPage'), 'ApiAccessPage'), access: 'seatAdmin' },
 
   // Cross-tenant data reads — Klea staff and sales, not a client's own view.
-  { path: paths.benchmarks(), Page: page(() => import('@/features/benchmarks/pages/BenchmarksPage'), 'BenchmarksPage'), access: 'internal' },
+  { path: paths.benchmarks(), Page: page(() => import('@/features/benchmarks/pages/BenchmarksPage'), 'BenchmarksPage'), access: 'benchmarks' },
   {
     // Mirrors paths.benchmarkGroup() — spelled out because that helper URL-encodes the key.
     path: '/benchmarks/:dimension/:key',
     Page: page(() => import('@/features/benchmarks/pages/BenchmarkDetailPage'), 'BenchmarkDetailPage'),
-    access: 'internal',
+    access: 'benchmarks',
   },
   { path: paths.clients, Page: page(() => import('@/features/clients/pages/ClientsPage'), 'ClientsPage'), access: 'internal' },
   {

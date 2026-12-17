@@ -222,6 +222,15 @@ export function groupBenchmarks(
   const grouper = groupers[dimension];
   const buckets = new Map<string, { displayName: string; rows: BenchmarkCampaign[] }>();
 
+  // Trend is "last 3 months vs the 3 before" and so does not depend on the
+  // chosen period: it always reads the rolling window (same markets), or a
+  // short period would leave it nothing to compare and show a flat dash.
+  const trendRows = new Map<string, BenchmarkCampaign[]>();
+  for (const campaign of withinWindow(pool, now, { markets: scope?.markets })) {
+    const { key } = grouper(campaign);
+    if (key) trendRows.set(key, [...(trendRows.get(key) ?? []), campaign]);
+  }
+
   for (const campaign of withinWindow(pool, now, scope)) {
     const { key, displayName } = grouper(campaign);
     if (!key) continue;
@@ -241,8 +250,8 @@ export function groupBenchmarks(
         impressions: rows.reduce((sum, c) => sum + c.impressions, 0),
         stats: statsFor(rows),
         lowSample: eligibleRows.length < LOW_SAMPLE,
-        ...trendFor(rows, 'ctr', now),
-        trends: trendsFor(rows, now),
+        ...trendFor(trendRows.get(key) ?? rows, 'ctr', now),
+        trends: trendsFor(trendRows.get(key) ?? rows, now),
         campaigns: [...rows].sort((a, b) => b.impressions - a.impressions),
       };
     })

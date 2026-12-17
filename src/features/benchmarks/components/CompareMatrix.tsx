@@ -17,6 +17,7 @@ import {
   type Stats,
 } from '../lib/benchmarks';
 import { type CompareSubject } from '../lib/compareSubject';
+import { useSliceDims } from '../hooks/useSliceDims';
 import { columnStats, resolveColumn } from '../lib/compareColumns';
 import { AddColumnPanel } from './AddColumnPanel';
 import { bucketName, dimLabel, subjectHeading } from '../lib/compareLabels';
@@ -157,6 +158,7 @@ export function CompareMatrix({
     [pool, subject, drawn],
   );
 
+  const hasAccountCut = useSliceDims().includes('account');
   const room = MAX_MATRIX_COLUMNS - columns.length;
   const add = (cols: MatrixColumn[]) => {
     const fresh = cols.filter(
@@ -169,7 +171,7 @@ export function CompareMatrix({
     <Card padded={false}>
       <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
         <div className="min-w-0 max-w-3xl">
-          <SectionTitle hint={t('cmp.matrix.hint', { min: MIN_COMPARE_SAMPLE })}>
+          <SectionTitle hint={t(hasAccountCut ? 'cmp.matrix.hint' : 'cmp.matrix.hintAgency', { min: MIN_COMPARE_SAMPLE })}>
             {t('cmp.matrix.title')}
           </SectionTitle>
         </div>

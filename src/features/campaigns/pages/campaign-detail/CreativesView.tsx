@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { ImageOff } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { EMPTY_VALUE, fmtInt, fmtPct } from '@/lib/format';
 import { slugify } from '@/lib/text';
 import { Card, ProgressBar, Tabs } from '@/components/ui';
 import { EmptyState } from '@/components/feedback';
 import { SectionTitle } from '@/components/page';
-import { Table, Td, Th } from '@/components/table';
+import { SortableTh, Table, Td } from '@/components/table';
 import { isRowClick } from '@/components/table/isRowClick';
 import { StatGrid, StatTile } from '@/components/display';
 import { useSession } from '@/features/session';
@@ -117,6 +118,33 @@ function scopeCreativesToSource(campaign: Campaign, source: SourceKey): Campaign
   };
 }
 
+type OverviewSortCol =
+  | 'creative'
+  | 'impressions'
+  | 'share'
+  | 'engagementRate'
+  | 'ctr'
+  | 'viewability'
+  | 'clicks'
+  | 'conversions'
+  | 'mobile'
+  | 'desktop';
+
+type OverviewRow = { c: CreativeRow; row: DailyRow | null };
+
+const OVERVIEW_SORT: Record<OverviewSortCol, (r: OverviewRow) => number | string | null | undefined> = {
+  creative: (r) => `${r.c.format} ${r.c.name}`,
+  impressions: (r) => r.c.impressions,
+  share: (r) => r.c.impressions,
+  engagementRate: (r) => r.row?.engagementRate,
+  ctr: (r) => r.row?.ctr,
+  viewability: (r) => r.row?.viewability,
+  clicks: (r) => r.row?.clicks,
+  conversions: (r) => r.row?.conversions,
+  mobile: (r) => r.row?.mobile,
+  desktop: (r) => r.row?.desktop,
+};
+
 function CreativesOverview({
   campaign,
   totals,
@@ -131,27 +159,56 @@ function CreativesOverview({
   const { t } = useI18n();
   const hasConversions = [...totals.values()].some((r) => r?.conversions != null);
   const hasDevices = [...totals.values()].some((r) => r?.mobile != null);
+  // Each creative paired with its totals, so the sort re-reads when a source
+  // with other measures changes the totals under unchanged creatives.
+  const rows = useMemo(
+    () => campaign.creatives.map((c) => ({ c, row: totals.get(c.id) ?? null })),
+    [campaign.creatives, totals],
+  );
+  // Share is impressions over the flight total, so it orders like impressions.
+  const { sorted, sort, onToggle } = useSortedRows<OverviewRow, OverviewSortCol>(rows, OVERVIEW_SORT);
   return (
     <Card>
       <SectionTitle hint={t('creatives.overviewHint')}>{t('creatives.title')}</SectionTitle>
       <Table>
         <thead>
           <tr>
-            <Th>{t('detail.col.creative')}</Th>
-            <Th align="right">{t('daily.col.impressions')}</Th>
-            <Th>{t('creatives.col.share')}</Th>
-            <Th align="right">{t('daily.col.engagementRate')}</Th>
-            <Th align="right">{t('daily.col.ctr')}</Th>
-            <Th align="right">{t('daily.col.viewability')}</Th>
-            <Th align="right">{t('daily.col.clicks')}</Th>
-            {hasConversions && <Th align="right">{t('daily.col.conversions')}</Th>}
-            {hasDevices && <Th align="right">{t('daily.col.mobile')}</Th>}
-            {hasDevices && <Th align="right">{t('daily.col.desktop')}</Th>}
+            <SortableTh col="creative" sort={sort} onToggle={onToggle}>{t('detail.col.creative')}</SortableTh>
+            <SortableTh col="impressions" align="right" sort={sort} onToggle={onToggle}>
+              {t('daily.col.impressions')}
+            </SortableTh>
+            <SortableTh col="share" sort={sort} onToggle={onToggle}>{t('creatives.col.share')}</SortableTh>
+            <SortableTh col="engagementRate" align="right" sort={sort} onToggle={onToggle}>
+              {t('daily.col.engagementRate')}
+            </SortableTh>
+            <SortableTh col="ctr" align="right" sort={sort} onToggle={onToggle}>
+              {t('daily.col.ctr')}
+            </SortableTh>
+            <SortableTh col="viewability" align="right" sort={sort} onToggle={onToggle}>
+              {t('daily.col.viewability')}
+            </SortableTh>
+            <SortableTh col="clicks" align="right" sort={sort} onToggle={onToggle}>
+              {t('daily.col.clicks')}
+            </SortableTh>
+            {hasConversions && (
+              <SortableTh col="conversions" align="right" sort={sort} onToggle={onToggle}>
+                {t('daily.col.conversions')}
+              </SortableTh>
+            )}
+            {hasDevices && (
+              <SortableTh col="mobile" align="right" sort={sort} onToggle={onToggle}>
+                {t('daily.col.mobile')}
+              </SortableTh>
+            )}
+            {hasDevices && (
+              <SortableTh col="desktop" align="right" sort={sort} onToggle={onToggle}>
+                {t('daily.col.desktop')}
+              </SortableTh>
+            )}
           </tr>
         </thead>
         <tbody>
-          {campaign.creatives.map((c) => {
-            const row = totals.get(c.id);
+          {sorted.map(({ c, row }) => {
             const share = flightImpressions ? c.impressions / flightImpressions : 0;
             return (
               <tr

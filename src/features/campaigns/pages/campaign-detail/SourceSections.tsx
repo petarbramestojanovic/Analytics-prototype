@@ -9,13 +9,14 @@ import {
 } from 'recharts';
 import { Monitor, MousePointerClick, Timer } from 'lucide-react';
 import { useI18n } from '@/i18n';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { EMPTY_VALUE, fmtCompact, fmtInt, fmtPct } from '@/lib/format';
 import { tooltipIntOnly, useAxisStyle } from '@/components/charts';
 import { Card, ProgressBar } from '@/components/ui';
 import { SectionTitle } from '@/components/page';
-import { Table, Td, Th } from '@/components/table';
+import { SortableTh, Table, Td } from '@/components/table';
 import { isRowClick } from '@/components/table/isRowClick';
-import type { Campaign } from '@/types';
+import type { Campaign, CreativeRow } from '@/types';
 import { deviceBuckets } from '../../lib/devices';
 
 // The per-source detail cards under a campaign's headline metrics. Each is
@@ -58,22 +59,39 @@ export function PageFlowCard({ campaign }: { campaign: Campaign }) {
   );
 }
 
+type CtaRow = Campaign['ctas'][number];
+type CtaSortCol = 'cta' | 'clicks' | 'unique' | 'ctr';
+
+const CTA_SORT: Record<CtaSortCol, (c: CtaRow) => number | string> = {
+  cta: (c) => c.label,
+  clicks: (c) => c.clicks,
+  unique: (c) => c.uniqueClicks,
+  ctr: (c) => c.ctr,
+};
+
 export function CtaCard({ campaign }: { campaign: Campaign }) {
   const { t } = useI18n();
+  const { sorted, sort, onToggle } = useSortedRows<CtaRow, CtaSortCol>(campaign.ctas, CTA_SORT);
   return (
     <Card>
       <SectionTitle hint={t('detail.ctaHint')}>{t('detail.ctaTitle')}</SectionTitle>
       <Table>
         <thead>
           <tr>
-            <Th>{t('detail.col.cta')}</Th>
-            <Th align="right">{t('detail.col.clicks')}</Th>
-            <Th align="right">{t('detail.col.unique')}</Th>
-            <Th align="right">{t('detail.col.ctr')}</Th>
+            <SortableTh col="cta" sort={sort} onToggle={onToggle}>{t('detail.col.cta')}</SortableTh>
+            <SortableTh col="clicks" align="right" sort={sort} onToggle={onToggle}>
+              {t('detail.col.clicks')}
+            </SortableTh>
+            <SortableTh col="unique" align="right" sort={sort} onToggle={onToggle}>
+              {t('detail.col.unique')}
+            </SortableTh>
+            <SortableTh col="ctr" align="right" sort={sort} onToggle={onToggle}>
+              {t('detail.col.ctr')}
+            </SortableTh>
           </tr>
         </thead>
         <tbody>
-          {campaign.ctas.map((c) => (
+          {sorted.map((c) => (
             <tr key={c.id}>
               <Td>
                 <div className="flex items-center gap-1.5 font-medium text-brame-dark dark:text-gray-100">
@@ -157,6 +175,15 @@ export function DevicesCard({ campaign, impressions }: { campaign: Campaign; imp
   );
 }
 
+type CreativeSortCol = 'creative' | 'impressions' | 'engagement' | 'ctr';
+
+const CREATIVE_SORT: Record<CreativeSortCol, (c: CreativeRow) => number | string | null> = {
+  creative: (c) => `${c.format} ${c.name}`,
+  impressions: (c) => c.impressions,
+  engagement: (c) => c.engagementRate,
+  ctr: (c) => (c.impressions ? c.ctaClicks / c.impressions : null),
+};
+
 export function CreativesCard({
   campaign,
   showEngagement,
@@ -170,20 +197,34 @@ export function CreativesCard({
   onOpenCreative: (creativeId: string) => void;
 }) {
   const { t } = useI18n();
+  const { sorted, sort, onToggle } = useSortedRows<CreativeRow, CreativeSortCol>(
+    campaign.creatives,
+    CREATIVE_SORT,
+  );
   return (
     <Card>
       <SectionTitle hint={t('detail.creativesHint')}>{t('detail.creativesTitle')}</SectionTitle>
       <Table>
         <thead>
           <tr>
-            <Th>{t('detail.col.creative')}</Th>
-            <Th align="right">{t('detail.col.impr')}</Th>
-            {showEngagement && <Th align="right">{t('detail.col.eng')}</Th>}
-            {showCtr && <Th align="right">{t('detail.col.ctr')}</Th>}
+            <SortableTh col="creative" sort={sort} onToggle={onToggle}>{t('detail.col.creative')}</SortableTh>
+            <SortableTh col="impressions" align="right" sort={sort} onToggle={onToggle}>
+              {t('detail.col.impr')}
+            </SortableTh>
+            {showEngagement && (
+              <SortableTh col="engagement" align="right" sort={sort} onToggle={onToggle}>
+                {t('detail.col.eng')}
+              </SortableTh>
+            )}
+            {showCtr && (
+              <SortableTh col="ctr" align="right" sort={sort} onToggle={onToggle}>
+                {t('detail.col.ctr')}
+              </SortableTh>
+            )}
           </tr>
         </thead>
         <tbody>
-          {campaign.creatives.map((cr) => (
+          {sorted.map((cr) => (
             <tr
               key={cr.id}
               className="cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-white/5"

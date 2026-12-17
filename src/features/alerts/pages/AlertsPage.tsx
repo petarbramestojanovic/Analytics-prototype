@@ -2,14 +2,12 @@ import { useMemo } from 'react';
 import { Download, ShieldCheck } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { useSearchParamState } from '@/hooks/useSearchParamState';
-import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
 import { exportToXlsx } from '@/lib/exportXlsx';
 import { fmtPct, fmtSignedPp } from '@/lib/format';
 import { matchesQuery } from '@/lib/text';
 import { Button, Card } from '@/components/ui';
 import { EmptyState, EmptyText } from '@/components/feedback';
 import { FilterSelect, PageHeader, SearchInput, SectionTitle } from '@/components/page';
-import { Pagination } from '@/components/table';
 import { useSession } from '@/features/session';
 import { companyOptions, useCampaigns } from '@/features/campaigns';
 import { AlertLogTable } from '../components/AlertLogTable';
@@ -51,7 +49,6 @@ export function AlertLog({ rows: allRows }: { rows: AlertLogRow[] }) {
       ),
     [allRows, companyFilter, isInternal, q]
   );
-  const { paged, pagination } = usePagination(rows, DEFAULT_PAGE_SIZE, [q, companyFilter]);
 
   const exportRows = () =>
     exportToXlsx('alerts.xlsx', rows, [
@@ -99,12 +96,7 @@ export function AlertLog({ rows: allRows }: { rows: AlertLogRow[] }) {
           {rows.length === 0 ? (
             <EmptyText className="pb-5 pt-0">{t('alerts.noMatches')}</EmptyText>
           ) : (
-            <>
-              <AlertLogTable rows={paged} />
-              <div className="p-5 pt-4">
-                <Pagination {...pagination} />
-              </div>
-            </>
+            <AlertLogTable rows={rows} paginated />
           )}
         </>
       )}

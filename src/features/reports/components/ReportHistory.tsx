@@ -2,15 +2,18 @@ import { useMemo } from 'react';
 import { useI18n, useFormatters } from '@/i18n';
 import { useSearchParamState } from '@/hooks/useSearchParamState';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { matchesQuery } from '@/lib/text';
 import { Card, Pill } from '@/components/ui';
 import { EmptyCard } from '@/components/display';
 import { ListToolbar, SearchInput } from '@/components/page';
-import { Pagination, Table, Td, Th } from '@/components/table';
-import type { EmailReport } from '@/types';
+import { Pagination, SortableTh, Table, Td } from '@/components/table';
+import type { EmailReport, ReportRun } from '@/types';
 import { useReportRuns } from '@/api/hooks/useEmailReports';
 import { reportFormatLabel } from '../lib/reportMetrics';
 import { reportScopeLabel } from '../lib/reportScope';
+
+type SortCol = 'report' | 'ran' | 'trigger' | 'recipients' | 'format' | 'status';
 
 /**
  * Every delivery attempt of the reports this seat can see — on schedule or run
@@ -29,7 +32,20 @@ export function ReportHistory({ reports }: { reports: EmailReport[] }) {
     const ids = new Set(reports.map((r) => r.id));
     return runs.filter((run) => ids.has(run.reportId) && matchesQuery(q, run.reportName));
   }, [runs, reports, q]);
-  const { paged, pagination } = usePagination(visible, DEFAULT_PAGE_SIZE, [q]);
+  const { sorted, sort, onToggle } = useSortedRows<ReportRun, SortCol>(
+    visible,
+    {
+      report: (run) => run.reportName,
+      ran: (run) => Date.parse(run.ranAt),
+      trigger: (run) => t(`reports.history.trigger.${run.trigger}`),
+      recipients: (run) => run.recipientCount,
+      format: (run) => reportFormatLabel(t, run.format),
+      status: (run) => run.status,
+    },
+    // The runs arrive newest first.
+    { key: 'ran', desc: true }
+  );
+  const { paged, pagination } = usePagination(sorted, DEFAULT_PAGE_SIZE, [q, sort.key, sort.desc]);
 
   return (
     <>
@@ -43,12 +59,14 @@ export function ReportHistory({ reports }: { reports: EmailReport[] }) {
           <Table className="px-5">
             <thead>
               <tr>
-                <Th>{t('reports.history.col.report')}</Th>
-                <Th>{t('reports.history.col.ran')}</Th>
-                <Th>{t('reports.history.col.trigger')}</Th>
-                <Th align="right">{t('reports.history.col.recipients')}</Th>
-                <Th>{t('reports.history.col.format')}</Th>
-                <Th>{t('reports.history.col.status')}</Th>
+                <SortableTh col="report" sort={sort} onToggle={onToggle}>{t('reports.history.col.report')}</SortableTh>
+                <SortableTh col="ran" sort={sort} onToggle={onToggle}>{t('reports.history.col.ran')}</SortableTh>
+                <SortableTh col="trigger" sort={sort} onToggle={onToggle}>{t('reports.history.col.trigger')}</SortableTh>
+                <SortableTh col="recipients" align="right" sort={sort} onToggle={onToggle}>
+                  {t('reports.history.col.recipients')}
+                </SortableTh>
+                <SortableTh col="format" sort={sort} onToggle={onToggle}>{t('reports.history.col.format')}</SortableTh>
+                <SortableTh col="status" sort={sort} onToggle={onToggle}>{t('reports.history.col.status')}</SortableTh>
               </tr>
             </thead>
             <tbody>

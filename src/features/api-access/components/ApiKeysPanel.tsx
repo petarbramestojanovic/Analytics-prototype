@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Ban, KeyRound } from 'lucide-react';
 import { useFormatters, useI18n } from '@/i18n';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { Card, CardHeader, DropdownMenuItem, Pill, type PillTone } from '@/components/ui';
 import { ConfirmDialog, TableSkeleton } from '@/components/feedback';
-import { RowActionsMenu, Table, TableEmptyRow, TableScroll, Td, Th } from '@/components/table';
+import { RowActionsMenu, SortableTh, Table, TableEmptyRow, TableScroll, Td, Th } from '@/components/table';
 import type { ApiKey, Seat } from '@/types';
 import { useApiKeys, useRevokeApiKey } from '@/api/hooks/useApiKeys';
 import { apiKeyStatus, type ApiKeyStatus } from '../lib/apiKeys';
 import { ApiKeyRevealDialog } from './ApiKeyRevealDialog';
 import { CreateApiKeyModal } from './CreateApiKeyModal';
+
+type SortCol = 'name' | 'status' | 'created' | 'lastUsed' | 'expires';
 
 const STATUS_TONE: Record<ApiKeyStatus, PillTone> = {
   active: 'green',
@@ -40,6 +43,13 @@ export function ApiKeysPanel({
   const revokeKey = useRevokeApiKey();
   const [reveal, setReveal] = useState<{ name: string; secret: string } | null>(null);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const { sorted, sort, onToggle } = useSortedRows<ApiKey, SortCol>(keys ?? [], {
+    name: (k) => k.name,
+    status: (k) => t(`apiAccess.status.${apiKeyStatus(k)}`),
+    created: (k) => Date.parse(k.createdAt),
+    lastUsed: (k) => (k.lastUsedAt ? Date.parse(k.lastUsedAt) : null),
+    expires: (k) => (k.expiresAt ? Date.parse(k.expiresAt) : null),
+  });
 
   return (
     <Card padded={false}>
@@ -53,16 +63,16 @@ export function ApiKeysPanel({
         <Table className="p-5">
           <thead>
             <tr>
-              <Th>{t('apiAccess.col.name')}</Th>
-              <Th>{t('apiAccess.col.status')}</Th>
-              <Th>{t('apiAccess.col.created')}</Th>
-              <Th>{t('apiAccess.col.lastUsed')}</Th>
-              <Th>{t('apiAccess.col.expires')}</Th>
+              <SortableTh col="name" sort={sort} onToggle={onToggle}>{t('apiAccess.col.name')}</SortableTh>
+              <SortableTh col="status" sort={sort} onToggle={onToggle}>{t('apiAccess.col.status')}</SortableTh>
+              <SortableTh col="created" sort={sort} onToggle={onToggle}>{t('apiAccess.col.created')}</SortableTh>
+              <SortableTh col="lastUsed" sort={sort} onToggle={onToggle}>{t('apiAccess.col.lastUsed')}</SortableTh>
+              <SortableTh col="expires" sort={sort} onToggle={onToggle}>{t('apiAccess.col.expires')}</SortableTh>
               <Th />
             </tr>
           </thead>
           <tbody>
-            {keys?.map((k) => {
+            {sorted.map((k) => {
               const status = apiKeyStatus(k);
               return (
                 <tr key={k.id}>

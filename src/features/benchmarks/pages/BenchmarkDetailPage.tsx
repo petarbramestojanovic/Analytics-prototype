@@ -3,14 +3,16 @@ import { paths } from '@/config/paths';
 import { useFormatters, useI18n } from '@/i18n';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/usePagination';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { fmtCompact, fmtMetric } from '@/lib/format';
 import { Card, CardFooter, CardHeader, Pill } from '@/components/ui';
 import { ErrorState, PageSkeleton } from '@/components/feedback';
 import { NotFoundState, Page, PageHeader, SectionTitle } from '@/components/page';
-import { Pagination, Table, Td, Th, Tr } from '@/components/table';
+import { Pagination, SortableTh, Table, Td, Tr } from '@/components/table';
 import { StatGrid, TextLink } from '@/components/display';
 import { DeliveryBar, MetricTile } from '@/features/campaigns';
 import type { BenchmarkCampaign } from '@/types';
+import { useSession } from '@/features/session';
 import { useBenchmarkGroup } from '@/api/hooks/useBenchmarks';
 import { BenchmarkValue } from '../components/BenchmarkValue';
 import { DistributionColumn } from '../components/DistributionColumn';
@@ -21,8 +23,24 @@ import {
   MIN_BENCHMARK_ACTIVE_DAYS,
   parseBenchmarkMetric,
   parseDimension,
+  type BenchmarkMetric,
   type Dimension,
 } from '../lib/benchmarks';
+
+type SortCol = 'campaign' | 'account' | 'client' | 'market' | 'flight' | 'impressions' | 'delivery' | BenchmarkMetric;
+
+const CAMPAIGN_SORT: Record<SortCol, (c: BenchmarkCampaign) => number | string | null> = {
+  campaign: (c) => c.name,
+  account: (c) => c.accountName ?? '',
+  client: (c) => c.companyName,
+  market: (c) => c.market,
+  flight: (c) => c.flightStart,
+  impressions: (c) => c.impressions,
+  delivery: (c) => c.deliveryPacing,
+  ctr: (c) => c.ctr,
+  viewability: (c) => c.viewability,
+  engagementRate: (c) => c.engagementRate,
+};
 
 /**
  * One bucket's distribution and the campaigns behind it. Generic across all
@@ -35,6 +53,8 @@ export function BenchmarkDetailPage() {
   const { t } = useI18n();
 
   const dimension = parseDimension(rawDimension);
+  // An agency's campaigns are all its own, so the Account column says nothing.
+  const hideAccount = useSession().seatCategory === 'account';
   const key = rawKey ? decodeURIComponent(rawKey) : undefined;
   // Carry the metric choice through from the overview, so drilling in keeps
   // whichever metric the user was already looking at.
@@ -42,10 +62,15 @@ export function BenchmarkDetailPage() {
 
   const { data, isLoading, isError, refetch } = useBenchmarkGroup(dimension, key);
   usePageTitle(data?.group.displayName);
-  const { paged, pagination } = usePagination(data?.group.campaigns ?? [], DEFAULT_PAGE_SIZE, [
-    dimension,
-    key,
-  ]);
+  const {
+    sorted,
+    sort,
+    onToggle,
+  } = useSortedRows<BenchmarkCampaign, SortCol>(data?.group.campaigns ?? [], CAMPAIGN_SORT, {
+    key: 'impressions',
+    desc: true,
+  });
+  const { paged, pagination } = usePagination(sorted, DEFAULT_PAGE_SIZE, [dimension, key, sort]);
 
   const backTo = paths.benchmarks({ dimension, metric });
 
@@ -110,23 +135,33 @@ export function BenchmarkDetailPage() {
         <Table>
           <thead>
             <tr>
-              <Th>{t('benchmarkDetail.col.campaign')}</Th>
-              <Th>{t('campaigns.col.account')}</Th>
-              {dimension !== 'client' && <Th>{t('benchmarkDetail.col.client')}</Th>}
-              {dimension !== 'market' && <Th>{t('benchmarkDetail.col.market')}</Th>}
-              <Th>{t('benchmarkDetail.col.flight')}</Th>
-              <Th align="right">{t('benchmarks.col.impressions')}</Th>
+              <SortableTh col="campaign" sort={sort} onToggle={onToggle}>{t('benchmarkDetail.col.campaign')}</SortableTh>
+              {!hideAccount && (
+                <SortableTh col="account" sort={sort} onToggle={onToggle}>{t('campaigns.col.account')}</SortableTh>
+              )}
+              {dimension !== 'client' && (
+                <SortableTh col="client" sort={sort} onToggle={onToggle}>{t('benchmarkDetail.col.client')}</SortableTh>
+              )}
+              {dimension !== 'market' && (
+                <SortableTh col="market" sort={sort} onToggle={onToggle}>{t('benchmarkDetail.col.market')}</SortableTh>
+              )}
+              <SortableTh col="flight" sort={sort} onToggle={onToggle}>{t('benchmarkDetail.col.flight')}</SortableTh>
+              <SortableTh col="impressions" align="right" sort={sort} onToggle={onToggle}>
+                {t('benchmarks.col.impressions')}
+              </SortableTh>
               {BENCHMARK_METRICS.map((m) => (
-                <Th key={m} align="right">
+                <SortableTh key={m} col={m} align="right" sort={sort} onToggle={onToggle}>
                   {t(`metric.${m}.label`)}
-                </Th>
+                </SortableTh>
               ))}
-              <Th align="right">{t('campaigns.col.delivery')}</Th>
+              <SortableTh col="delivery" align="right" sort={sort} onToggle={onToggle}>
+                {t('campaigns.col.delivery')}
+              </SortableTh>
             </tr>
           </thead>
           <tbody>
             {paged.map((c) => (
-              <CampaignRow key={c.id} campaign={c} dimension={dimension} />
+              <CampaignRow key={c.id} campaign={c} dimension={dimension} hideAccount={hideAccount} />
             ))}
           </tbody>
         </Table>
@@ -143,9 +178,11 @@ export function BenchmarkDetailPage() {
 function CampaignRow({
   campaign,
   dimension,
+  hideAccount,
 }: {
   campaign: BenchmarkCampaign;
   dimension: Dimension;
+  hideAccount: boolean;
 }) {
   const { t } = useI18n();
   const { fmtDateRange } = useFormatters();
@@ -173,7 +210,7 @@ function CampaignRow({
           </span>
         )}
       </Td>
-      <Td>{campaign.accountName ?? t('campaigns.account.direct')}</Td>
+      {!hideAccount && <Td>{campaign.accountName ?? t('campaigns.account.direct')}</Td>}
       {dimension !== 'client' && <Td>{campaign.companyName}</Td>}
       {dimension !== 'market' && (
         <Td>

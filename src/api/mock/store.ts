@@ -421,6 +421,12 @@ export async function sendTestEmailReport(id: string): Promise<ReportRun> {
 // same shape a /api/benchmarks response would deliver.
 // ---------------------------------------------------------------------------
 
+/** The benchmark pool as a seat may read it: everything for internal seats, or —
+ *  with an `accountId` — only the campaigns that account booked, so an agency's
+ *  averages, rankings and comparisons are built from its own clients alone. */
+const poolFor = (accountId?: string): BenchmarkCampaign[] =>
+  accountId ? benchmarkPool.filter((c) => c.accountId === accountId) : benchmarkPool;
+
 interface BenchmarkResponse {
   groups: BenchmarkGroup[];
   overall: Record<BenchmarkMetric, Stats | null>;
@@ -428,29 +434,37 @@ interface BenchmarkResponse {
   totals: WindowTotals;
 }
 
-export async function fetchBenchmarks(dimension: Dimension, scope?: BenchmarkScope): Promise<BenchmarkResponse> {
+export async function fetchBenchmarks(
+  dimension: Dimension,
+  scope?: BenchmarkScope,
+  accountId?: string
+): Promise<BenchmarkResponse> {
   await delay(350);
-  const groups = groupBenchmarks(benchmarkPool, dimension, TODAY, scope);
+  const pool = poolFor(accountId);
+  const groups = groupBenchmarks(pool, dimension, TODAY, scope);
   return {
     groups,
-    overall: overallStats(benchmarkPool, TODAY, scope),
-    totals: windowTotals(benchmarkPool, TODAY, scope),
+    overall: overallStats(pool, TODAY, scope),
+    totals: windowTotals(pool, TODAY, scope),
   };
 }
 
 /** Every benchmark campaign (the 12-month window is applied by the caller's
  *  comparisons). Internal-only: the matrix and the mechanic view are cut from
  *  it, and clients/accounts never get it — they get `fetchBenchmarkContext`. */
-export async function fetchBenchmarkPool(): Promise<BenchmarkCampaign[]> {
+export async function fetchBenchmarkPool(accountId?: string): Promise<BenchmarkCampaign[]> {
   await delay(300);
-  return benchmarkPool;
+  return poolFor(accountId);
 }
 
 /** Every creative (size + mechanic) behind the benchmark pool — what mechanics
  *  are benchmarked on. Internal-only, like the pool. */
-export async function fetchBenchmarkCreatives(): Promise<BenchmarkCreative[]> {
+export async function fetchBenchmarkCreatives(accountId?: string): Promise<BenchmarkCreative[]> {
   await delay(300);
-  return benchmarkCreatives;
+  if (!accountId) return benchmarkCreatives;
+  // A creative names its raw campaign id; the pool's rows are `bm-live-<id>`.
+  const booked = new Set(campaigns.filter((c) => c.accountId === accountId).map((c) => c.id));
+  return benchmarkCreatives.filter((c) => booked.has(c.campaignId));
 }
 
 /** A client against its industry (and, for Klea seats only, against KLEA).
@@ -463,10 +477,12 @@ export async function fetchBenchmarkContext(companyId: string, includeBrame: boo
 
 export async function fetchBenchmarkGroup(
   dimension: Dimension,
-  key: string
+  key: string,
+  accountId?: string
 ): Promise<{ group: BenchmarkGroup; overall: Record<BenchmarkMetric, Stats | null> } | null> {
   await delay(250);
-  const group = groupBenchmarks(benchmarkPool, dimension, TODAY).find((g) => g.key === key);
+  const pool = poolFor(accountId);
+  const group = groupBenchmarks(pool, dimension, TODAY).find((g) => g.key === key);
   if (!group) return null;
-  return { group, overall: overallStats(benchmarkPool, TODAY) };
+  return { group, overall: overallStats(pool, TODAY) };
 }

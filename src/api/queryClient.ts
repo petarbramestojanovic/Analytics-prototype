@@ -40,10 +40,13 @@ export const queryKeys = {
   inbox: { all: ['inbox'] as const },
   benchmarks: {
     all: ['benchmarks'] as const,
-    byDimension: (dimension: Dimension, scope?: BenchmarkScope) => ['benchmarks', dimension, scope ?? null] as const,
-    group: (dimension: Dimension, key: string) => ['benchmarks', dimension, 'group', key] as const,
-    pool: ['benchmarks', 'pool'] as const,
-    creatives: ['benchmarks', 'creatives'] as const,
+    // `accountId` is set for an agency seat, whose reads are cut down to its own bookings.
+    byDimension: (dimension: Dimension, scope?: BenchmarkScope, accountId?: string) =>
+      ['benchmarks', dimension, scope ?? null, accountId ?? null] as const,
+    group: (dimension: Dimension, key: string, accountId?: string) =>
+      ['benchmarks', dimension, 'group', key, accountId ?? null] as const,
+    pool: (accountId?: string) => ['benchmarks', 'pool', accountId ?? null] as const,
+    creatives: (accountId?: string) => ['benchmarks', 'creatives', accountId ?? null] as const,
     context: (companyId: string, includeBrame: boolean) => ['benchmarks', 'context', companyId, includeBrame] as const,
   },
   syncRuns: { all: ['syncRuns'] as const },

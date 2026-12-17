@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Layers } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { TODAY } from '@/lib/clock';
@@ -8,7 +8,8 @@ import { EmptyText } from '@/components/feedback';
 import { IndustryPill } from '@/components/display';
 import { FilterSelect, SectionTitle } from '@/components/page';
 import { useSearchParamState } from '@/hooks/useSearchParamState';
-import { Table, Td, Th, Tr } from '@/components/table';
+import { useSortedRows } from '@/hooks/useSortedRows';
+import { SortableTh, SortButton, Table, Td, Th, Tr } from '@/components/table';
 import type { BenchmarkCreative } from '@/types';
 import { TrendIcon } from './TrendIndicator';
 import {
@@ -23,6 +24,54 @@ import {
 import { uniqueSorted } from '@/lib/collections';
 
 const MONTH_MS = 30 * 86_400_000;
+
+type SortCol =
+  | 'mechanic'
+  | 'industries'
+  | 'creatives'
+  | 'campaigns'
+  | 'share'
+  | 'demand'
+  | 'impressions'
+  | BenchmarkMetric;
+
+/** A sortable header that also carries an (i) hint. The hint sits beside the
+ *  sort button, never inside it, so opening it can't re-sort the column. */
+function HintedSortTh({
+  col,
+  sort,
+  onToggle,
+  align,
+  hint,
+  children,
+}: {
+  col: SortCol;
+  sort: { key: SortCol; desc: boolean };
+  onToggle: (col: SortCol) => void;
+  align?: 'left' | 'center' | 'right';
+  hint: string;
+  children: ReactNode;
+}) {
+  const direction = sort.key === col ? (sort.desc ? 'desc' : 'asc') : false;
+  return (
+    <Th align={align} sort={direction === 'asc' ? 'ascending' : direction === 'desc' ? 'descending' : 'none'}>
+      <span className="inline-flex items-center gap-1">
+        <SortButton direction={direction} onClick={() => onToggle(col)}>
+          {children}
+        </SortButton>
+        <Tooltip text={hint} />
+      </span>
+    </Th>
+  );
+}
+
+/** The industry a mechanic is booked in most, by name, for sorting. */
+function topIndustry(creatives: BenchmarkCreative[]): string | null {
+  const counts = new Map<string, number>();
+  for (const c of creatives) counts.set(c.industry, (counts.get(c.industry) ?? 0) + 1);
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return ranked[0]?.[0] ?? null;
+}
 
 /** Creatives started in the last three months up to the period's end against the
  *  three before — the demand signal for a mechanic, which is about how often it
@@ -103,6 +152,32 @@ export function MechanicsView({
     return by;
   }, [pool]);
   const totalCreatives = groups.reduce((sum, g) => sum + g.creativeCount, 0);
+  const demandOf = (g: MechanicGroup) => demandTrend(startsByMechanic.get(g.mechanic) ?? [], periodEnd);
+  const metricAccessors = Object.fromEntries(
+    BENCHMARK_METRICS.map((m) => [
+      m,
+      // Only an average that is shown (enough creatives behind it) has a value to order by.
+      (g: MechanicGroup) => (g.stats[m] && g.stats[m].n >= MIN_COMPARE_SAMPLE ? g.stats[m].avg : null),
+    ])
+  ) as Record<BenchmarkMetric, (g: MechanicGroup) => number | null>;
+  // Starts as the order the data arrives in: most-booked mechanic first.
+  const { sorted, sort, onToggle } = useSortedRows<MechanicGroup, SortCol>(
+    groups,
+    {
+      mechanic: (g) => g.mechanic,
+      industries: (g) => topIndustry(g.creatives),
+      creatives: (g) => g.creativeCount,
+      campaigns: (g) => g.campaignCount,
+      share: (g) => g.creativeCount,
+      demand: (g) => {
+        const d = demandOf(g);
+        return d.recent - d.prior;
+      },
+      impressions: (g) => g.impressions,
+      ...metricAccessors,
+    },
+    { key: 'creatives', desc: true }
+  );
   const top = groups[0];
   const lowDemand = groups.filter((g) => totalCreatives && g.creativeCount / totalCreatives < 0.08);
 
@@ -165,36 +240,30 @@ export function MechanicsView({
         <Table>
           <thead>
             <tr>
-              <Th>{t('mechanics.col.mechanic')}</Th>
+              <SortableTh col="mechanic" sort={sort} onToggle={onToggle}>{t('mechanics.col.mechanic')}</SortableTh>
               {industry === 'all' && (
-                <Th>
-                  <span className="inline-flex items-center gap-1">
-                    {t('mechanics.col.industries')}
-                    <Tooltip text={t('mechanics.col.industriesHint')} />
-                  </span>
-                </Th>
+                <HintedSortTh col="industries" sort={sort} onToggle={onToggle} hint={t('mechanics.col.industriesHint')}>
+                  {t('mechanics.col.industries')}
+                </HintedSortTh>
               )}
-              <Th align="right">{t('mechanics.col.creatives')}</Th>
-              <Th align="right">{t('mechanics.col.campaigns')}</Th>
-              <Th>{t('mechanics.col.share')}</Th>
-              <Th align="center">
-                <span className="inline-flex items-center gap-1">
-                  {t('mechanics.col.demand')}
-                  <Tooltip text={t('mechanics.col.demandHint')} />
-                </span>
-              </Th>
-              <Th align="right">{t('mechanics.col.impressions')}</Th>
+              <SortableTh col="creatives" align="right" sort={sort} onToggle={onToggle}>{t('mechanics.col.creatives')}</SortableTh>
+              <SortableTh col="campaigns" align="right" sort={sort} onToggle={onToggle}>{t('mechanics.col.campaigns')}</SortableTh>
+              <SortableTh col="share" sort={sort} onToggle={onToggle}>{t('mechanics.col.share')}</SortableTh>
+              <HintedSortTh col="demand" align="center" sort={sort} onToggle={onToggle} hint={t('mechanics.col.demandHint')}>
+                {t('mechanics.col.demand')}
+              </HintedSortTh>
+              <SortableTh col="impressions" align="right" sort={sort} onToggle={onToggle}>{t('mechanics.col.impressions')}</SortableTh>
               {BENCHMARK_METRICS.map((m) => (
-                <Th key={m} align="center">
+                <SortableTh key={m} col={m} align="center" sort={sort} onToggle={onToggle}>
                   {t(`metric.${m}.label`)}
-                </Th>
+                </SortableTh>
               ))}
             </tr>
           </thead>
           <tbody>
-            {groups.map((g) => {
+            {sorted.map((g) => {
               const share = totalCreatives ? g.creativeCount / totalCreatives : 0;
-              const demand = demandTrend(startsByMechanic.get(g.mechanic) ?? [], periodEnd);
+              const demand = demandOf(g);
               return (
                 <Tr key={g.mechanic}>
                   <Td className="font-medium text-brame-dark dark:text-gray-100">

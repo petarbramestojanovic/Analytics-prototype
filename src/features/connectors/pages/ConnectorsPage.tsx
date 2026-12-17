@@ -1,18 +1,21 @@
 import { Loader2, RotateCw } from 'lucide-react';
 import { useFormatters, useI18n } from '@/i18n';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { useSortedRows } from '@/hooks/useSortedRows';
 import { useSimulatedAction } from '@/hooks/useSimulatedAction';
 import { EMPTY_VALUE, fmtDuration, fmtInt } from '@/lib/format';
 import { Button, Card, Pill, ProgressBar } from '@/components/ui';
 import { ErrorState, PageSkeleton } from '@/components/feedback';
 import { Page, PageHeader, SectionTitle } from '@/components/page';
-import { Table, Td, Th } from '@/components/table';
+import { SortableTh, Table, Td } from '@/components/table';
 import { LivePill, SOURCE_KEYS, useCampaigns } from '@/features/campaigns';
 import type { SyncRun } from '@/types';
 import { useSyncRuns } from '@/api/hooks/useSyncRuns';
 import { ConnectorCard } from '../components/ConnectorCard';
 import { LastSyncStatus, SyncStatusPill } from '../components/LastSyncStatus';
 import { lastRunFor } from '../lib/syncStatus';
+
+type SortCol = 'source' | 'started' | 'status' | 'rowsWritten' | 'campaigns' | 'duration' | 'note';
 
 /**
  * Operator-facing view of where the numbers come from. Included because the
@@ -32,6 +35,21 @@ export function ConnectorsPage() {
   const [running, runAllNow] = useSimulatedAction();
 
   const sourceLabel = (source: SyncRun['source']) => t(`connectors.source.${source}`);
+
+  const { sorted, sort, onToggle } = useSortedRows<SyncRun, SortCol>(
+    runs,
+    {
+      source: (r) => sourceLabel(r.source),
+      started: (r) => Date.parse(r.startedAt),
+      status: (r) => r.status,
+      rowsWritten: (r) => r.rowsWritten,
+      campaigns: (r) => r.campaignsTouched,
+      duration: (r) => r.durationMs,
+      note: (r) => r.note,
+    },
+    // The runs arrive newest first.
+    { key: 'started', desc: true }
+  );
 
   if (isLoading || runsLoading) return <PageSkeleton variant="list" />;
   if (isError || runsError)
@@ -116,17 +134,25 @@ export function ConnectorsPage() {
         <Table className="px-4 pb-3">
           <thead>
             <tr>
-              <Th>{t('connectors.col.source')}</Th>
-              <Th>{t('connectors.col.started')}</Th>
-              <Th>{t('connectors.col.status')}</Th>
-              <Th align="right" className="max-md:hidden">{t('connectors.col.rowsWritten')}</Th>
-              <Th align="right" className="max-md:hidden">{t('connectors.col.campaigns')}</Th>
-              <Th align="right" className="max-md:hidden">{t('connectors.col.duration')}</Th>
-              <Th className="max-md:hidden">{t('connectors.col.note')}</Th>
+              <SortableTh col="source" sort={sort} onToggle={onToggle}>{t('connectors.col.source')}</SortableTh>
+              <SortableTh col="started" sort={sort} onToggle={onToggle}>{t('connectors.col.started')}</SortableTh>
+              <SortableTh col="status" sort={sort} onToggle={onToggle}>{t('connectors.col.status')}</SortableTh>
+              <SortableTh col="rowsWritten" align="right" sort={sort} onToggle={onToggle} className="max-md:hidden">
+                {t('connectors.col.rowsWritten')}
+              </SortableTh>
+              <SortableTh col="campaigns" align="right" sort={sort} onToggle={onToggle} className="max-md:hidden">
+                {t('connectors.col.campaigns')}
+              </SortableTh>
+              <SortableTh col="duration" align="right" sort={sort} onToggle={onToggle} className="max-md:hidden">
+                {t('connectors.col.duration')}
+              </SortableTh>
+              <SortableTh col="note" sort={sort} onToggle={onToggle} className="max-md:hidden">
+                {t('connectors.col.note')}
+              </SortableTh>
             </tr>
           </thead>
           <tbody>
-            {runs.map((r) => (
+            {sorted.map((r) => (
               <tr key={r.id}>
                 <Td className="font-medium">{sourceLabel(r.source)}</Td>
                 <Td>

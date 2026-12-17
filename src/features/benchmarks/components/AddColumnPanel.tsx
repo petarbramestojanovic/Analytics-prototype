@@ -4,6 +4,7 @@ import { TODAY } from '@/lib/clock';
 import { Button } from '@/components/ui';
 import { FilterSelect } from '@/components/page';
 import type { BenchmarkCampaign } from '@/types';
+import { useSliceDims } from '../hooks/useSliceDims';
 import { SLICE_DIMS, sliceKey, sliceOptions, type SliceDim } from '../lib/benchmarks';
 import { bucketName, dimLabel } from '../lib/compareLabels';
 import { resolveColumn } from '../lib/compareColumns';
@@ -97,6 +98,7 @@ function CutsForm({
   onAdd: (col: MatrixColumn) => void;
 }) {
   const { t } = useI18n();
+  const dims = useSliceDims();
   // One pick per cut (or none = any): a column is a single combination, e.g.
   // Automotive × DE — never a mix of several buckets of the same cut.
   const [picks, setPicks] = useState<Partial<Record<SliceDim, string>>>({});
@@ -110,7 +112,7 @@ function CutsForm({
   );
 
   // Per cut: nothing (any), "same as the pick", or one bucket.
-  const parts: MixPart[] = SLICE_DIMS.flatMap((dim): MixPart[] => {
+  const parts: MixPart[] = dims.flatMap((dim): MixPart[] => {
     const picked = picks[dim];
     if (!picked) return [];
     if (picked === OWN) {
@@ -127,7 +129,7 @@ function CutsForm({
   return (
     <div className="flex flex-1 flex-col gap-2.5">
       <p className="text-xs text-gray-500 dark:text-gray-400">{t('cmp.add.cutsHint')}</p>
-      {SLICE_DIMS.map((dim) => (
+      {dims.map((dim) => (
         <div key={dim} className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
           <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
             {dimLabel(t, dim)}
@@ -178,15 +180,16 @@ function SplitForm({
   onAdd: (cols: MatrixColumn[]) => void;
 }) {
   const { t } = useI18n();
+  const dims = useSliceDims();
   // The cuts the pick has a single bucket of — the ones "within" can be.
-  const bases = SLICE_DIMS.filter((d) => subject.keys[d] !== null);
+  const bases = dims.filter((d) => subject.keys[d] !== null);
   const [base, setBase] = useState<SliceDim | null>(null);
   const [by, setBy] = useState<SliceDim | null>(null);
   // Defaults to the pick's client — the usual "same client, other markets" — else
   // its first applicable cut.
   const within =
     base && bases.includes(base) ? base : bases.includes('client') ? 'client' : (bases[0] ?? null);
-  const splits = SLICE_DIMS.filter((d) => d !== within);
+  const splits = dims.filter((d) => d !== within);
   const split = by && splits.includes(by) ? by : splits.includes('market') ? 'market' : splits[0];
 
   const columns = useMemo(() => {
