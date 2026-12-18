@@ -16,6 +16,7 @@ import { Pagination, SortableTh, Table, Td, Tr } from '@/components/table';
 import { CardStat, StatGrid, SummaryTile, TextLink } from '@/components/display';
 import { MetricIcon } from '@/features/campaigns';
 import { useBenchmarks } from '@/api/hooks/useBenchmarks';
+import { useDimensions } from '../hooks/useDimensions';
 import { useBenchmarkPeriod } from '../hooks/useBenchmarkPeriod';
 import { BenchmarkViewTabs } from '../components/BenchmarkViewTabs';
 import { LowSamplePill } from '../components/LowSamplePill';
@@ -23,7 +24,6 @@ import { parseBenchmarkView } from '../lib/benchmarkView';
 import { BenchmarkPoolView } from './BenchmarkCompareViews';
 import { TrendIcon } from '../components/TrendIndicator';
 import {
-  DIMENSIONS,
   parseDimension,
   type BenchmarkGroup,
   type BenchmarkMetric,
@@ -71,7 +71,9 @@ function RankingsView() {
   // The dimension lives in the URL so a link to "by client" survives being
   // pasted into Slack.
   const [params, setParams] = useSearchParams();
-  const dimension = parseDimension(params.get('dimension'));
+  const dimensions = useDimensions();
+  const requested = parseDimension(params.get('dimension'));
+  const dimension = dimensions.includes(requested) ? requested : dimensions[0];
   const setDimension = (value: string) =>
     setParams(
       (prev) => {
@@ -142,7 +144,7 @@ function RankingsView() {
           value={dimension}
           onChange={setDimension}
           groupLabel={t('benchmarks.groupBy')}
-          options={DIMENSIONS.map((d) => ({ value: d, label: t(`benchmarks.dimension.${d}`) }))}
+          options={dimensions.map((d) => ({ value: d, label: t(`benchmarks.dimension.${d}`) }))}
         />
       </div>
 

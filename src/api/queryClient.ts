@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { BenchmarkScope, Dimension } from '@/features/benchmarks/lib/benchmarks';
+import type { PoolScope } from '@/types/benchmark';
 
 // staleTime is deliberately generous — the RFC's dashboard reads are
 // pull-based (nightly sync + manual refresh), not push/real-time, so nothing
@@ -40,14 +41,15 @@ export const queryKeys = {
   inbox: { all: ['inbox'] as const },
   benchmarks: {
     all: ['benchmarks'] as const,
-    // `accountId` is set for an agency seat, whose reads are cut down to its own bookings.
-    byDimension: (dimension: Dimension, scope?: BenchmarkScope, accountId?: string) =>
-      ['benchmarks', dimension, scope ?? null, accountId ?? null] as const,
-    group: (dimension: Dimension, key: string, accountId?: string) =>
-      ['benchmarks', dimension, 'group', key, accountId ?? null] as const,
-    pool: (accountId?: string) => ['benchmarks', 'pool', accountId ?? null] as const,
-    creatives: (accountId?: string) => ['benchmarks', 'creatives', accountId ?? null] as const,
-    context: (companyId: string, includeBrame: boolean) => ['benchmarks', 'context', companyId, includeBrame] as const,
+    // `who` is set for an agency or client seat, whose reads are cut down to its own data.
+    byDimension: (dimension: Dimension, scope?: BenchmarkScope, who?: PoolScope) =>
+      ['benchmarks', dimension, scope ?? null, who ?? null] as const,
+    group: (dimension: Dimension, key: string, who?: PoolScope) =>
+      ['benchmarks', dimension, 'group', key, who ?? null] as const,
+    pool: (who?: PoolScope) => ['benchmarks', 'pool', who ?? null] as const,
+    creatives: (who?: PoolScope) => ['benchmarks', 'creatives', who ?? null] as const,
+    context: (companyId: string, includeBrame: boolean, who?: PoolScope) =>
+      ['benchmarks', 'context', companyId, includeBrame, who ?? null] as const,
   },
   syncRuns: { all: ['syncRuns'] as const },
 };

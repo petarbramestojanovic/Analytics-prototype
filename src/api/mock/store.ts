@@ -44,6 +44,7 @@ import type {
   Account,
   ApiKey,
   BenchmarkCampaign,
+  PoolScope,
   BenchmarkCreative,
   Campaign,
   Clicktag,
@@ -421,11 +422,23 @@ export async function sendTestEmailReport(id: string): Promise<ReportRun> {
 // same shape a /api/benchmarks response would deliver.
 // ---------------------------------------------------------------------------
 
-/** The benchmark pool as a seat may read it: everything for internal seats, or —
- *  with an `accountId` — only the campaigns that account booked, so an agency's
- *  averages, rankings and comparisons are built from its own clients alone. */
-const poolFor = (accountId?: string): BenchmarkCampaign[] =>
-  accountId ? benchmarkPool.filter((c) => c.accountId === accountId) : benchmarkPool;
+/** The benchmark pool as a seat may read it: everything for internal seats,
+ *  only the campaigns an account booked for an agency, only the company's own
+ *  campaigns for a client — so averages, rankings and comparisons are built
+ *  from the seat's own data alone. */
+const poolFor = (who?: PoolScope): BenchmarkCampaign[] =>
+  benchmarkPool.filter(
+    (c) => (!who?.accountId || c.accountId === who.accountId) && (!who?.companyId || c.companyId === who.companyId)
+  );
+
+/** The raw campaign ids behind a scope, for matching creatives (which carry the
+ *  raw id, while pool rows are `bm-live-<id>`). */
+const campaignIdsFor = (who?: PoolScope): Set<string> =>
+  new Set(
+    campaigns
+      .filter((c) => (!who?.accountId || c.accountId === who.accountId) && (!who?.companyId || c.companyId === who.companyId))
+      .map((c) => c.id)
+  );
 
 interface BenchmarkResponse {
   groups: BenchmarkGroup[];
@@ -437,10 +450,10 @@ interface BenchmarkResponse {
 export async function fetchBenchmarks(
   dimension: Dimension,
   scope?: BenchmarkScope,
-  accountId?: string
+  who?: PoolScope
 ): Promise<BenchmarkResponse> {
   await delay(350);
-  const pool = poolFor(accountId);
+  const pool = poolFor(who);
   const groups = groupBenchmarks(pool, dimension, TODAY, scope);
   return {
     groups,
@@ -452,36 +465,40 @@ export async function fetchBenchmarks(
 /** Every benchmark campaign (the 12-month window is applied by the caller's
  *  comparisons). Internal-only: the matrix and the mechanic view are cut from
  *  it, and clients/accounts never get it — they get `fetchBenchmarkContext`. */
-export async function fetchBenchmarkPool(accountId?: string): Promise<BenchmarkCampaign[]> {
+export async function fetchBenchmarkPool(who?: PoolScope): Promise<BenchmarkCampaign[]> {
   await delay(300);
-  return poolFor(accountId);
+  return poolFor(who);
 }
 
 /** Every creative (size + mechanic) behind the benchmark pool — what mechanics
  *  are benchmarked on. Internal-only, like the pool. */
-export async function fetchBenchmarkCreatives(accountId?: string): Promise<BenchmarkCreative[]> {
+export async function fetchBenchmarkCreatives(who?: PoolScope): Promise<BenchmarkCreative[]> {
   await delay(300);
-  if (!accountId) return benchmarkCreatives;
-  // A creative names its raw campaign id; the pool's rows are `bm-live-<id>`.
-  const booked = new Set(campaigns.filter((c) => c.accountId === accountId).map((c) => c.id));
-  return benchmarkCreatives.filter((c) => booked.has(c.campaignId));
+  if (!who?.accountId && !who?.companyId) return benchmarkCreatives;
+  const own = campaignIdsFor(who);
+  return benchmarkCreatives.filter((c) => own.has(c.campaignId));
 }
 
 /** A client against its industry (and, for Klea seats only, against KLEA).
- *  What a client or account seat is allowed to see — never another client's
- *  numbers, never an account's, never the wider pool. */
-export async function fetchBenchmarkContext(companyId: string, includeBrame: boolean): Promise<BenchmarkContext> {
+ *  Cut to `who` like every other benchmark read: an agency's "industry" is its
+ *  own campaigns in that industry, a client's is its own — never another
+ *  client's numbers, never an account's, never the wider pool. */
+export async function fetchBenchmarkContext(
+  companyId: string,
+  includeBrame: boolean,
+  who?: PoolScope
+): Promise<BenchmarkContext> {
   await delay(250);
-  return benchmarkContext(benchmarkPool, companyId, TODAY, includeBrame);
+  return benchmarkContext(poolFor(who), companyId, TODAY, includeBrame);
 }
 
 export async function fetchBenchmarkGroup(
   dimension: Dimension,
   key: string,
-  accountId?: string
+  who?: PoolScope
 ): Promise<{ group: BenchmarkGroup; overall: Record<BenchmarkMetric, Stats | null> } | null> {
   await delay(250);
-  const pool = poolFor(accountId);
+  const pool = poolFor(who);
   const group = groupBenchmarks(pool, dimension, TODAY).find((g) => g.key === key);
   if (!group) return null;
   return { group, overall: overallStats(pool, TODAY) };

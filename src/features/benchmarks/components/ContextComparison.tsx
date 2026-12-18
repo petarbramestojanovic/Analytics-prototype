@@ -5,6 +5,7 @@ import { fmtMetric, fmtSignedPct } from '@/lib/format';
 import { Card, Tooltip } from '@/components/ui';
 import { Eyebrow } from '@/components/display';
 import { useBenchmarkContext } from '@/api/hooks/useBenchmarks';
+import { useSession } from '@/features/session';
 import {
   meetsSample,
   MIN_COMPARE_SAMPLE,
@@ -51,17 +52,23 @@ export function ContextComparison({
   className?: string;
 }) {
   const { t } = useI18n();
+  const { seatCategory } = useSession();
   const { data } = useBenchmarkContext(companyId, isInternal);
   if (!data) return null;
+  // A client's pool is its own company, so "its industry" would just repeat it.
+  const ownOnly = seatCategory === 'client';
+  const helpKey = isInternal
+    ? 'benchmarkContext.helpInternal'
+    : ownOnly
+      ? 'benchmarkContext.helpOwn'
+      : 'benchmarkContext.helpAgency';
 
   return (
     <section className={className}>
       <Eyebrow icon={<Scale size={12} />}>
         {t('benchmarkContext.title')}
         <Tooltip
-          text={t(isInternal ? 'benchmarkContext.helpInternal' : 'benchmarkContext.help', {
-            min: MIN_COMPARE_SAMPLE,
-          })}
+          text={t(helpKey, { min: MIN_COMPARE_SAMPLE })}
         />
       </Eyebrow>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -72,6 +79,7 @@ export function ContextComparison({
             data={data}
             ownValue={own?.[metric]}
             ownLabel={ownLabel}
+            ownOnly={ownOnly}
           />
         ))}
       </div>
@@ -85,11 +93,13 @@ function ContextMetricCard({
   data,
   ownValue,
   ownLabel,
+  ownOnly,
 }: {
   metric: BenchmarkMetric;
   data: BenchmarkContext;
   ownValue?: number | null;
   ownLabel?: string;
+  ownOnly: boolean;
 }) {
   const { t } = useI18n();
   const industry = data.industry[metric];
@@ -108,18 +118,22 @@ function ContextMetricCard({
       : []),
     {
       key: 'client',
-      label: t('benchmarkContext.client'),
+      label: t(ownOnly ? 'benchmarkContext.clientOwn' : 'benchmarkContext.client'),
       value: meetsSample(client) ? client.avg : null,
       n: client?.n,
       className: 'bg-brame-turquoise dark:bg-brame-lime/55',
     },
-    {
-      key: 'industry',
-      label: data.industryName ?? t('benchmarkContext.industry'),
-      value: meetsSample(industry) ? industry.avg : null,
-      n: industry?.n,
-      className: 'bg-gray-400 dark:bg-gray-500',
-    },
+    ...(ownOnly
+      ? []
+      : [
+          {
+            key: 'industry' as const,
+            label: data.industryName ?? t('benchmarkContext.industry'),
+            value: meetsSample(industry) ? industry.avg : null,
+            n: industry?.n,
+            className: 'bg-gray-400 dark:bg-gray-500',
+          },
+        ]),
     ...(data.brame
       ? [
           {

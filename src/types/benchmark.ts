@@ -66,3 +66,11 @@ export interface BenchmarkCreative {
   viewability: number | null;
   engagementRate: number | null;
 }
+
+/** Which slice of the benchmark pool a seat may read. Internal seats pass
+ *  nothing and read it all; an agency is cut to the campaigns it booked
+ *  (`accountId`), a client to its own company's (`companyId`). */
+export interface PoolScope {
+  accountId?: string;
+  companyId?: string;
+}

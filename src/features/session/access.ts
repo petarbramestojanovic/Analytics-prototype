@@ -9,8 +9,8 @@ import type { Session } from './sessionContext';
  *   everyone  — any signed-in seat
  *   seatAdmin — a seat's own admin (manage members / API keys of that seat)
  *   internal  — Admin and Klea seats: every tenant's data, read-only
- *   benchmarks — internal seats, plus account (agency) seats, who benchmark
- *               only their own booked clients and campaigns
+ *   benchmarks — internal seats, plus account (agency) and client seats, who
+ *               benchmark only their own campaigns
  *   admin     — the Admin seat: Klea-operational configuration screens
  *
  * The RFC's RLS model would reject these reads/writes at the database for any
@@ -27,7 +27,7 @@ export function hasAccess(session: Pick<Session, 'canManageSeat' | 'isInternal' 
     case 'internal':
       return session.isInternal;
     case 'benchmarks':
-      return session.isInternal || session.seatCategory === 'account';
+      return session.isInternal || session.seatCategory === 'account' || session.seatCategory === 'client';
     case 'admin':
       return session.isAdmin;
   }

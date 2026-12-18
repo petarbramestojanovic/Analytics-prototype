@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSession } from '@/features/session';
 import { useI18n } from '@/i18n';
 import { TODAY } from '@/lib/clock';
 import { Button } from '@/components/ui';
@@ -47,6 +48,7 @@ export function AddColumnPanel({
   onAdd: (cols: MatrixColumn[]) => void;
 }) {
   const { t } = useI18n();
+  const own = !useSession().isInternal;
   const [mode, setMode] = useState<Mode>('cuts');
   const taken = (col: MatrixColumn) => existing.some((c) => c.id === col.id);
 
@@ -61,7 +63,7 @@ export function AddColumnPanel({
         className="w-full"
         value={mode}
         onChange={(v) => setMode(v as Mode)}
-        options={MODES.map((m) => ({ value: m, label: t(`cmp.add.mode.${m}`) }))}
+        options={MODES.map((m) => ({ value: m, label: t(m === 'brame' && own ? 'cmp.add.mode.brameOwn' : `cmp.add.mode.${m}`) }))}
       />
       {mode === 'cuts' && (
         <CutsForm pool={pool} subject={subject} taken={taken} onAdd={(c) => onAdd([c])} />

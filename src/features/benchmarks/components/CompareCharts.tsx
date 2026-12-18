@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
+import { useSession } from '@/features/session';
 import { useI18n } from '@/i18n';
 import { TODAY } from '@/lib/clock';
 import { cn } from '@/lib/cn';
@@ -104,6 +105,7 @@ function BucketChart({
   onRemove: () => void;
 }) {
   const { t } = useI18n();
+  const own = !useSession().isInternal;
   const [showAll, setShowAll] = useState(false);
   const dims = useSliceDims();
   const { metric, by } = chart;
@@ -151,7 +153,7 @@ function BucketChart({
       ) : (
         <ul className="space-y-2.5">
           {brame !== null && (
-            <BarRow average label={t('cmp.charts.kleaAverage')} value={brame} metric={metric} max={max} />
+            <BarRow average label={t(own ? 'cmp.charts.kleaAverageOwn' : 'cmp.charts.kleaAverage')} value={brame} metric={metric} max={max} />
           )}
           {rows.map((r, i) => (
             <BarRow key={r.key} rank={i + 1} label={bucketName(t, r.label)} value={r.avg} metric={metric} max={max} />
@@ -183,12 +185,12 @@ function BucketChart({
               })}
             </DialogTitle>
             <DialogDescription>
-              {t('cmp.charts.modalBody', { count: ranked.length })}
+              {t(own ? 'cmp.charts.modalBodyOwn' : 'cmp.charts.modalBody', { count: ranked.length })}
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-2.5">
             {brame !== null && (
-              <BarRow average label={t('cmp.charts.kleaAverage')} value={brame} metric={metric} max={maxAll} />
+              <BarRow average label={t(own ? 'cmp.charts.kleaAverageOwn' : 'cmp.charts.kleaAverage')} value={brame} metric={metric} max={maxAll} />
             )}
             {ranked.map((r, i) => (
               <BarRow key={r.key} rank={i + 1} label={bucketName(t, r.label)} value={r.avg} metric={metric} max={maxAll} />

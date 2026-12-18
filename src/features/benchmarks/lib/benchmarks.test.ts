@@ -201,9 +201,9 @@ describe('mechanics', () => {
 });
 
 describe('meetsSample', () => {
-  it('needs at least three campaigns', () => {
-    expect(meetsSample({ avg: 1, p50: 1, p75: 1, p90: 1, n: 2 })).toBe(false);
-    expect(meetsSample({ avg: 1, p50: 1, p75: 1, p90: 1, n: 3 })).toBe(true);
+  it('needs at least two campaigns', () => {
+    expect(meetsSample({ avg: 1, p50: 1, p75: 1, p90: 1, n: 1 })).toBe(false);
+    expect(meetsSample({ avg: 1, p50: 1, p75: 1, p90: 1, n: 2 })).toBe(true);
     expect(meetsSample(null)).toBe(false);
   });
 });

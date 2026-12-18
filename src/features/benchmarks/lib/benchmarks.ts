@@ -34,7 +34,7 @@ export const DIMENSIONS: Dimension[] = ['industry', 'client', 'market'];
 
 /** A comparison number is only shown when at least this many campaigns stand
  *  behind it — below that it would set an expectation the data can't carry. */
-export const MIN_COMPARE_SAMPLE = 3;
+export const MIN_COMPARE_SAMPLE = 2;
 
 
 /** The metrics a benchmark is computed for. A subset of MetricKey, so the

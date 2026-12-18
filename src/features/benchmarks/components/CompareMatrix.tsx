@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Plus } from 'lucide-react';
+import { useSession } from '@/features/session';
 import { useI18n, type TranslateFn } from '@/i18n';
 import { TODAY } from '@/lib/clock';
 import { cn } from '@/lib/cn';
@@ -24,8 +25,12 @@ import { bucketName, dimLabel, subjectHeading } from '../lib/compareLabels';
 import { MAX_MATRIX_COLUMNS, type MatrixColumn } from '../lib/compareViews';
 
 /** A column's two header lines: what kind of benchmark, and which bucket. */
-function headerOf(col: MatrixColumn, subject: CompareSubject, t: TranslateFn) {
-  if (col.kind === 'brame') return { kind: t('cmp.matrix.brame'), name: t('cmp.matrix.network') };
+function headerOf(col: MatrixColumn, subject: CompareSubject, t: TranslateFn, own: boolean) {
+  if (col.kind === 'brame') {
+    return own
+      ? { kind: t('cmp.matrix.brameOwn'), name: t('cmp.matrix.networkOwn') }
+      : { kind: t('cmp.matrix.brame'), name: t('cmp.matrix.network') };
+  }
   if (col.kind === 'fixed') {
     return { kind: `${dimLabel(t, col.dim)} · ${t('cmp.matrix.specific')}`, name: col.label };
   }
@@ -122,10 +127,11 @@ export function CompareMatrix({
   actions?: ReactNode;
 }) {
   const { t } = useI18n();
+  const own = !useSession().isInternal;
   const full = columns.length >= MAX_MATRIX_COLUMNS;
 
   const isCampaign = subject?.kind === 'campaign';
-  const heading = subject ? subjectHeading(t, subject) : null;
+  const heading = subject ? subjectHeading(t, subject, own) : null;
   // A client or industry is its own bucket: its numbers are the average over
   // its campaigns (and show only once enough of them stand behind them).
   const subjectStats = useMemo<MetricStats | null>(
@@ -158,7 +164,12 @@ export function CompareMatrix({
     [pool, subject, drawn],
   );
 
-  const hasAccountCut = useSliceDims().includes('account');
+  const sliceDims = useSliceDims();
+  const hintKey = sliceDims.includes('account')
+    ? 'cmp.matrix.hint'
+    : sliceDims.includes('client')
+      ? 'cmp.matrix.hintAgency'
+      : 'cmp.matrix.hintClient';
   const room = MAX_MATRIX_COLUMNS - columns.length;
   const add = (cols: MatrixColumn[]) => {
     const fresh = cols.filter(
@@ -171,7 +182,7 @@ export function CompareMatrix({
     <Card padded={false}>
       <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-3">
         <div className="min-w-0 max-w-3xl">
-          <SectionTitle hint={t(hasAccountCut ? 'cmp.matrix.hint' : 'cmp.matrix.hintAgency', { min: MIN_COMPARE_SAMPLE })}>
+          <SectionTitle hint={t(hintKey, { min: MIN_COMPARE_SAMPLE })}>
             {t('cmp.matrix.title')}
           </SectionTitle>
         </div>
@@ -228,7 +239,7 @@ export function CompareMatrix({
                     </div>
                   </th>
                   {drawn.map((col, i) => {
-                    const head = headerOf(col, subject, t);
+                    const head = headerOf(col, subject, t, own);
                     return (
                       <th
                         key={col.id}

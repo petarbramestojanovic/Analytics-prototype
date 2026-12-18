@@ -156,6 +156,13 @@ export function mixColumn(parts: MixPart[]): MatrixColumn {
   };
 }
 
+/** Whether a column is cut along any of `dims` — used to leave out columns a seat
+ *  has no use for (a client's own "by client" column is just the whole page). */
+export const columnUsesDim = (col: MatrixColumn, dims: readonly SliceDim[]): boolean =>
+  (col.kind === 'own' && col.dims.some((d) => dims.includes(d))) ||
+  (col.kind === 'fixed' && dims.includes(col.dim)) ||
+  (col.kind === 'mix' && col.parts.some((p) => dims.includes(p.dim)));
+
 export const BRAME_COLUMN: MatrixColumn = { id: 'brame', kind: 'brame' };
 
 /** The four columns a fresh view starts with. */

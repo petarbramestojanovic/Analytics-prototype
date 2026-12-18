@@ -53,8 +53,10 @@ export function BenchmarkDetailPage() {
   const { t } = useI18n();
 
   const dimension = parseDimension(rawDimension);
-  // An agency's campaigns are all its own, so the Account column says nothing.
-  const hideAccount = useSession().seatCategory === 'account';
+  // An agency's (or a client's) campaigns are all its own, so the Account column says nothing.
+  const { seatCategory } = useSession();
+  const hideAccount = seatCategory === 'account' || seatCategory === 'client';
+  const hideClient = seatCategory === 'client';
   const key = rawKey ? decodeURIComponent(rawKey) : undefined;
   // Carry the metric choice through from the overview, so drilling in keeps
   // whichever metric the user was already looking at.
@@ -139,7 +141,7 @@ export function BenchmarkDetailPage() {
               {!hideAccount && (
                 <SortableTh col="account" sort={sort} onToggle={onToggle}>{t('campaigns.col.account')}</SortableTh>
               )}
-              {dimension !== 'client' && (
+              {dimension !== 'client' && !hideClient && (
                 <SortableTh col="client" sort={sort} onToggle={onToggle}>{t('benchmarkDetail.col.client')}</SortableTh>
               )}
               {dimension !== 'market' && (
@@ -161,7 +163,7 @@ export function BenchmarkDetailPage() {
           </thead>
           <tbody>
             {paged.map((c) => (
-              <CampaignRow key={c.id} campaign={c} dimension={dimension} hideAccount={hideAccount} />
+              <CampaignRow key={c.id} campaign={c} dimension={dimension} hideAccount={hideAccount} hideClient={hideClient} />
             ))}
           </tbody>
         </Table>
@@ -179,10 +181,12 @@ function CampaignRow({
   campaign,
   dimension,
   hideAccount,
+  hideClient,
 }: {
   campaign: BenchmarkCampaign;
   dimension: Dimension;
   hideAccount: boolean;
+  hideClient: boolean;
 }) {
   const { t } = useI18n();
   const { fmtDateRange } = useFormatters();
@@ -211,7 +215,7 @@ function CampaignRow({
         )}
       </Td>
       {!hideAccount && <Td>{campaign.accountName ?? t('campaigns.account.direct')}</Td>}
-      {dimension !== 'client' && <Td>{campaign.companyName}</Td>}
+      {dimension !== 'client' && !hideClient && <Td>{campaign.companyName}</Td>}
       {dimension !== 'market' && (
         <Td>
           <Pill tone="teal">{campaign.market}</Pill>

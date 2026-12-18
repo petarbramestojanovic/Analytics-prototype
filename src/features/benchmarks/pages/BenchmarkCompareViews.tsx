@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { BarChart3 } from 'lucide-react';
+import { useSession } from '@/features/session';
 import { STORAGE_KEYS } from '@/config/storageKeys';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { useListFilters } from '@/hooks/useListFilters';
@@ -25,6 +26,7 @@ import type { BenchmarkCampaign } from '@/types';
 import type { DateRange } from '@/lib/dateRange';
 import type { BenchmarkView } from '../lib/benchmarkView';
 import {
+  SLICE_DIMS,
   sliceKey,
   type BenchmarkScope,
   sliceLabel,
@@ -42,6 +44,7 @@ import {
   type SubjectKind,
 } from '../lib/compareSubject';
 import {
+  columnUsesDim,
   defaultCharts,
   defaultColumns,
   DEFAULT_SUBJECT,
@@ -59,11 +62,12 @@ type PoolView = Extract<BenchmarkView, 'compare' | 'mechanics'>;
  *  the matrix, the creatives (size + mechanic) for the mechanics. */
 export function BenchmarkPoolView({ view }: { view: PoolView }) {
   const { t } = useI18n();
+  const { isInternal } = useSession();
   usePageTitle(t('benchmarks.title'));
 
   return view === 'compare' ? (
     <Page>
-      <PageHeader title={t('benchmarks.title')} subtitle={t('benchmarks.subtitle.compare')} />
+      <PageHeader title={t('benchmarks.title')} subtitle={t(isInternal ? 'benchmarks.subtitle.compare' : 'benchmarks.subtitle.compareOwn')} />
       <CompareBody />
     </Page>
   ) : (
@@ -145,6 +149,11 @@ function CompareBody() {
 
   const kind = parseSubjectKind(filters.kind);
   const sliceDims = useSliceDims();
+  // Columns cut along a dimension this seat can't use stay in the saved view but
+  // aren't drawn (a client's "by client" column would only repeat the page).
+  const unusedDims = SLICE_DIMS.filter((d) => !sliceDims.includes(d));
+  const shownColumns = state.columns.filter((c) => !columnUsesDim(c, unusedDims));
+  const hiddenColumns = state.columns.filter((c) => columnUsesDim(c, unusedDims));
   const cuts: SlicePart[] = sliceDims.flatMap((dim) =>
     filters[dim] === ALL ? [] : [{ dim, value: filters[dim] }],
   );
@@ -322,8 +331,8 @@ function CompareBody() {
         <CompareMatrix
           pool={pool}
           subject={subject}
-          columns={state.columns}
-          onChange={(columns) => setState((s) => ({ ...s, columns }))}
+          columns={shownColumns}
+          onChange={(columns) => setState((s) => ({ ...s, columns: [...columns, ...hiddenColumns] }))}
           toolbar={subjectPicker}
         />
         <CompareCharts
